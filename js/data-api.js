@@ -146,6 +146,42 @@ window.DX_DATA.glossary = {
     reading: "エイチエルエスエル (High-Level Shading Language)",
     short: "GPU 上で動くプログラム（シェーダー）を書くための DirectX 用言語。",
     detail: "C言語に似た文法で、頂点の位置を変換したりピクセルの色を塗ったりします。DirectXMath で作った行列を受け取って計算します。"
+  },
+  "法線": {
+    term: "法線",
+    reading: "ほうせん (Normal)",
+    short: "壁や地面などの「面がどちら向きを向いているか」を表す垂直なベクトル。",
+    detail: "太陽の光の当たり具合や、ボールが壁に当たって跳ね返る向きを計算するために必須の長さ 1 のベクトルです。"
+  },
+  "反射ベクトル": {
+    term: "反射ベクトル",
+    reading: "Reflection Vector",
+    short: "ボールや光線が壁に当たって「跳ね返ったあとの向き」を表すベクトル。",
+    detail: "進行方向ベクトル I と壁の法線ベクトル N があれば、XMVector3Reflect(I, N) で跳ね返り方向を一発で求められます。"
+  },
+  "AABB": {
+    term: "AABB",
+    reading: "Axis-Aligned Bounding Box (軸平行境界ボックス)",
+    short: "X・Y・Z 軸にまっすぐ沿った、回転しないシンプルな四角い当たり判定の箱。",
+    detail: "DirectXCollision.h の BoundingBox がこれにあたります。回転しないぶん計算がとても速く、建物やブロックの当たり判定によく使われます。"
+  },
+  "OBB": {
+    term: "OBB",
+    reading: "Oriented Bounding Box (有向境界ボックス)",
+    short: "モデルの向きに合わせて斜めに回転できる四角い当たり判定の箱。",
+    detail: "DirectXCollision.h の BoundingOrientedBox がこれにあたります。車や剣など回転する物体の当たり判定に使います。"
+  },
+  "UV座標": {
+    term: "UV座標",
+    reading: "ユーブイざひょう (Texture Coordinates)",
+    short: "テクスチャ画像の「どの位置（左上 0,0 〜 右下 1,1）を貼り付けるか」の 2D 座標。",
+    detail: "横方向を U、縦方向を V と呼びます。たとえば 0.5, 0.5 は画像のちょうど真ん中の色を指します。"
+  },
+  "アルファブレンド": {
+    term: "アルファブレンド",
+    reading: "Alpha Blending",
+    short: "画像の透明度（Alpha）に応じて、奥の背景色と手前の色を混ぜ合わせる仕組み。",
+    detail: "PNG 画像の透明な部分を透かしたり、半透明のガラス・炎エフェクトを描いたりするときに BlendState で有効にします。"
   }
 };
 
@@ -289,6 +325,242 @@ void VectorCreateExample() {
     related: [
       { id: "dxmath-load-store", label: "XMLoadFloat3 / XMStoreFloat3（保存と計算）" },
       { id: "dxmath-vector-length", label: "XMVector3Length（長さ・距離）" }
+    ],
+    docUrl: "https://learn.microsoft.com/ja-jp/windows/win32/dxmath/ovw-xnamath-reference-functions"
+  },
+
+  // =========================================================================
+  // 2-2. DirectXMath: 2D / 4D 型とロード・ストア
+  // =========================================================================
+  {
+    id: "dxmath-load-store-2d-4d",
+    group: "dxmath",
+    category: "dxmath-types",
+    categoryLabel: "型と変換（基本）",
+    versions: ["dx11", "dx12"],
+    badge: "DirectXMath",
+    title: "XMLoadFloat2 / XMStoreFloat2 / XMLoadFloat4 / XMStoreFloat4（2D・4D変換）",
+    signature: "XMVECTOR XMLoadFloat2(const XMFLOAT2* pSource)\nvoid XMStoreFloat4(XMFLOAT4* pDestination, FXMVECTOR V)",
+    keywords: ["XMLoadFloat2", "XMStoreFloat2", "XMLoadFloat4", "XMStoreFloat4", "XMFLOAT2", "XMFLOAT4", "2D", "色", "クォータニオン"],
+    oneLiner: "2D座標（XMFLOAT2）や色・クォータニオン（XMFLOAT4）を、計算用の XMVECTOR に出し入れします。",
+    formula: {
+      expression: "XMFLOAT2 { x, y }       ──(XMLoadFloat2)──▶  XMVECTOR (x, y, 0, 0)\nXMFLOAT4 { x, y, z, w } ──(XMLoadFloat4)──▶  XMVECTOR (x, y, z, w)",
+      note: "2D ゲームでは XMFLOAT2、3D では XMFLOAT3、RGBA 色やクォータニオンでは XMFLOAT4 を使い分けます。"
+    },
+    explanation: "[[XMFLOAT3]] と同じように、2D 座標（スプライト位置や [[UV座標]]）は `XMFLOAT2`、4つの数値（RGBA カラーや[[クォータニオン]]）は `XMFLOAT4` で保存し、計算時だけ `XMLoadFloat2` / `XMLoadFloat4` で読み込みます。",
+    params: [
+      { name: "pSource", desc: "読み込み元の XMFLOAT2 または XMFLOAT4 の[[ポインタ]]" },
+      { name: "pDestination", desc: "書き戻し先の XMFLOAT2 または XMFLOAT4 のポインタ" }
+    ],
+    code: {
+      dx11: {
+        label: "DirectX 11",
+        snippet: `#include <DirectXMath.h>
+using namespace DirectX;
+
+XMFLOAT2 Move2D(const XMFLOAT2& pos2d, const XMFLOAT2& vel2d) {
+    XMVECTOR p = XMLoadFloat2(&pos2d);
+    XMVECTOR v = XMLoadFloat2(&vel2d);
+    XMFLOAT2 out;
+    XMStoreFloat2(&out, XMVectorAdd(p, v));
+    return out;
+}`
+      },
+      dx12: {
+        label: "DirectX 12",
+        snippet: `#include <DirectXMath.h>
+using namespace DirectX;
+
+XMFLOAT2 Move2D(const XMFLOAT2& pos2d, const XMFLOAT2& vel2d) {
+    XMVECTOR p = XMLoadFloat2(&pos2d);
+    XMVECTOR v = XMLoadFloat2(&vel2d);
+    XMFLOAT2 out;
+    XMStoreFloat2(&out, XMVectorAdd(p, v));
+    return out;
+}`
+      }
+    },
+    tips: "int 型の整数座標（画面ピクセルなど）を入れたいときは `XMINT2` + `XMLoadSInt2` もあります。",
+    terms: ["XMVECTOR", "ポインタ", "UV座標", "クォータニオン"],
+    related: [
+      { id: "dxmath-load-store", label: "XMLoadFloat3 / XMStoreFloat3（3D用）" },
+      { id: "dxmath-vector2-ops", label: "XMVector2Length / Normalize（2D計算）" }
+    ],
+    docUrl: "https://learn.microsoft.com/ja-jp/windows/win32/dxmath/ovw-xnamath-reference-functions"
+  },
+
+  // =========================================================================
+  // 2-3. DirectXMath: 行列のロード・ストア
+  // =========================================================================
+  {
+    id: "dxmath-load-store-matrix",
+    group: "dxmath",
+    category: "dxmath-types",
+    categoryLabel: "型と変換（基本）",
+    versions: ["dx11", "dx12"],
+    badge: "DirectXMath",
+    title: "XMFLOAT4X4 / XMLoadFloat4x4 / XMStoreFloat4x4（行列の保存と読み込み）",
+    signature: "XMMATRIX XMLoadFloat4x4(const XMFLOAT4X4* pSource)\nvoid XMStoreFloat4x4(XMFLOAT4X4* pDestination, FXMMATRIX M)",
+    keywords: ["XMFLOAT4X4", "XMLoadFloat4x4", "XMStoreFloat4x4", "XMMATRIX", "行列保存", "定数バッファ"],
+    oneLiner: "4×4 の[[行列]]をクラスのメンバ変数や[[定数バッファ]]に保存するときに `XMFLOAT4X4` へ変換して出し入れします。",
+    formula: {
+      expression: "XMFLOAT4X4 (4×4 float 配列)  ◀──XMLoadFloat4x4 / XMStoreFloat4x4──▶  XMMATRIX [SIMD]",
+      note: "XMVECTOR を XMFLOAT3 に保存するのと同じで、XMMATRIX を構造体に保存するときは必ず XMFLOAT4X4 を使います。"
+    },
+    explanation: "カメラのビュー行列や定数バッファに送る WVP 行列をクラスに保存するとき、[[XMMATRIX]] をそのままメンバ変数にするとクラッシュの原因になります。メンバは `XMFLOAT4X4` にして、計算時だけ `XMLoadFloat4x4` を使いましょう。",
+    params: [
+      { name: "pSource", desc: "読み込み元の XMFLOAT4X4 変数のアドレス" },
+      { name: "pDestination / M", desc: "保存先の XMFLOAT4X4 アドレスと、計算結果の XMMATRIX" }
+    ],
+    code: {
+      dx11: {
+        label: "DirectX 11",
+        snippet: `#include <DirectXMath.h>
+using namespace DirectX;
+
+struct Camera {
+    XMFLOAT4X4 view; // 保存は XMFLOAT4X4
+};
+
+void SaveIdentityView(Camera& cam) {
+    XMMATRIX m = XMMatrixIdentity();
+    XMStoreFloat4x4(&cam.view, m);
+    XMMATRIX loaded = XMLoadFloat4x4(&cam.view);
+    (void)loaded;
+}`
+      },
+      dx12: {
+        label: "DirectX 12",
+        snippet: `#include <DirectXMath.h>
+using namespace DirectX;
+
+struct Camera {
+    XMFLOAT4X4 view; // 保存は XMFLOAT4X4
+};
+
+void SaveIdentityView(Camera& cam) {
+    XMMATRIX m = XMMatrixIdentity();
+    XMStoreFloat4x4(&cam.view, m);
+    XMMATRIX loaded = XMLoadFloat4x4(&cam.view);
+    (void)loaded;
+}`
+      }
+    },
+    tips: "定数バッファ構造体の `XMFLOAT4X4 wvp;` に書き込む直前に `XMStoreFloat4x4(&cb.wvp, XMMatrixTranspose(wvp));` するのが定番の書き方です。",
+    terms: ["XMMATRIX", "行列", "定数バッファ"],
+    related: [
+      { id: "dxmath-matrix-ops", label: "XMMatrixTranspose（転置して保存）" },
+      { id: "dx-update-cbuffer", label: "UpdateSubresource / Map（定数バッファ送信）" }
+    ],
+    docUrl: "https://learn.microsoft.com/ja-jp/windows/win32/dxmath/ovw-xnamath-reference-functions"
+  },
+
+  // =========================================================================
+  // 2-4. DirectXMath: 1要素だけの書き換え・複製
+  // =========================================================================
+  {
+    id: "dxmath-vector-set-xyz",
+    group: "dxmath",
+    category: "dxmath-types",
+    categoryLabel: "型と変換（基本）",
+    versions: ["dx11", "dx12"],
+    badge: "DirectXMath",
+    title: "XMVectorSetX / SetY / SetZ / XMVectorSplatX（1成分だけ書き換え・複製）",
+    signature: "XMVECTOR XMVectorSetY(FXMVECTOR V, float y)\nXMVECTOR XMVectorSplatX(FXMVECTOR V)",
+    keywords: ["XMVectorSetX", "XMVectorSetY", "XMVectorSetZ", "XMVectorSetW", "XMVectorSplatX", "SplatY", "Yを0にする", "書き換え"],
+    oneLiner: "XMVECTOR の「y 成分だけ 0 にする」など1要素だけを書き換えたり、x の値を 4 要素すべてにコピー（Splat）します。",
+    formula: {
+      expression: "XMVectorSetY((x, y, z, w), 0) = (x, 0, z, w)\nXMVectorSplatX((x, y, z, w))  = (x, x, x, x)",
+      note: "たとえば「斜め向きのカメラ方向から Y 成分だけ 0 にして水平移動方向を作る」ときに `XMVectorSetY(forward, 0.0f)` が便利です。"
+    },
+    explanation: "キャラクターをカメラの向きに合わせて地面上を歩かせたいとき、カメラが少し下を向いていると前方向ベクトルに下向き(-Y)が含まれます。`XMVectorSetY(camForward, 0.0f)` してから正規化すれば水平な前方向が作れます。",
+    params: [
+      { name: "V", desc: "元になる XMVECTOR" },
+      { name: "y (x/z/w)", desc: "新しく置き換えたい float 値" }
+    ],
+    code: {
+      dx11: {
+        label: "DirectX 11",
+        snippet: `#include <DirectXMath.h>
+using namespace DirectX;
+
+XMVECTOR GetHorizontalForward(FXMVECTOR camForward) {
+    // Y(高さ成分)だけを 0 にして水平な向きに直す
+    XMVECTOR flat = XMVectorSetY(camForward, 0.0f);
+    return XMVector3Normalize(flat);
+}`
+      },
+      dx12: {
+        label: "DirectX 12",
+        snippet: `#include <DirectXMath.h>
+using namespace DirectX;
+
+XMVECTOR GetHorizontalForward(FXMVECTOR camForward) {
+    // Y(高さ成分)だけを 0 にして水平な向きに直す
+    XMVECTOR flat = XMVectorSetY(camForward, 0.0f);
+    return XMVector3Normalize(flat);
+}`
+      }
+    },
+    tips: "`XMVectorSetY` は元の変数を直接変えるのではなく、Y だけ変わった新しい XMVECTOR を返すので、必ず戻り値を受け取ってください。",
+    terms: ["XMVECTOR", "単位ベクトル"],
+    related: [
+      { id: "dxmath-vector-set", label: "XMVectorSet / XMVectorGetX" },
+      { id: "dxmath-vector-normalize", label: "XMVector3Normalize（水平化後の正規化）" }
+    ],
+    docUrl: "https://learn.microsoft.com/ja-jp/windows/win32/dxmath/ovw-xnamath-reference-functions"
+  },
+
+  // =========================================================================
+  // 2-5. DirectXMath: 要素の並び替え（Swizzle / Permute）
+  // =========================================================================
+  {
+    id: "dxmath-vector-swizzle",
+    group: "dxmath",
+    category: "dxmath-types",
+    categoryLabel: "型と変換（基本）",
+    versions: ["dx11", "dx12"],
+    badge: "DirectXMath",
+    title: "XMVectorSwizzle / XMVectorPermute（x, y, z, w の順番入れ替え）",
+    signature: "XMVECTOR XMVectorSwizzle(FXMVECTOR V, uint32_t E0, uint32_t E1, uint32_t E2, uint32_t E3)",
+    keywords: ["XMVectorSwizzle", "XMVectorPermute", "スウィズル", "成分入れ替え", "SIMD"],
+    oneLiner: "ベクトルの中の `(x, y, z, w)` を好きな順番（例: `(x, z, y, w)` や `(z, z, z, z)`）に一瞬で並び替えます。",
+    formula: {
+      expression: "XMVectorSwizzle((x, y, z, w), 0, 2, 1, 3)  =  (x, z, y, w)\n※ 0=X, 1=Y, 2=Z, 3=W を表す",
+      note: "HLSL の `vec.xzyw` と同じ感覚で、C++ 上でも [[SIMD]] 命令1回で要素を入れ替えられます。"
+    },
+    explanation: "Blender など右手座標系のデータから Y 軸と Z 軸を入れ替えたり、2 つのベクトルの成分を混ぜ合わせたり（`XMVectorPermute`）するときに使います。",
+    params: [
+      { name: "V", desc: "並び替えたい XMVECTOR" },
+      { name: "E0..E3", desc: "新しい x, y, z, w に入れる元の位置番号（0〜3 または XM_SWIZZLE_X..W）" }
+    ],
+    code: {
+      dx11: {
+        label: "DirectX 11",
+        snippet: `#include <DirectXMath.h>
+using namespace DirectX;
+
+XMVECTOR SwapYZ(FXMVECTOR v) {
+    // Y(1) と Z(2) を入れ替えた (x, z, y, w) を作る
+    return XMVectorSwizzle<0, 2, 1, 3>(v);
+}`
+      },
+      dx12: {
+        label: "DirectX 12",
+        snippet: `#include <DirectXMath.h>
+using namespace DirectX;
+
+XMVECTOR SwapYZ(FXMVECTOR v) {
+    // Y(1) と Z(2) を入れ替えた (x, z, y, w) を作る
+    return XMVectorSwizzle<0, 2, 1, 3>(v);
+}`
+      }
+    },
+    tips: "`XMVectorSwizzle<0, 2, 1, 3>(v)` のように `<...>` でテンプレート版を呼ぶと、コンパイル時に最適化されてさらに高速になります。",
+    terms: ["XMVECTOR", "SIMD"],
+    related: [
+      { id: "dxmath-vector-set-xyz", label: "XMVectorSetY / SplatX（1成分変更）" },
+      { id: "dxmath-vector-set", label: "XMVectorSet / GetX" }
     ],
     docUrl: "https://learn.microsoft.com/ja-jp/windows/win32/dxmath/ovw-xnamath-reference-functions"
   },
@@ -571,6 +843,468 @@ XMFLOAT3 SmoothFollow(const XMFLOAT3& current, const XMFLOAT3& target, float rat
   },
 
   // =========================================================================
+  // 6-2. DirectXMath: 要素ごとの掛け算・割り算
+  // =========================================================================
+  {
+    id: "dxmath-vector-mul-div",
+    group: "dxmath",
+    category: "dxmath-calc",
+    categoryLabel: "移動・加減・補間",
+    versions: ["dx11", "dx12"],
+    badge: "DirectXMath",
+    title: "XMVectorMultiply / XMVectorDivide（要素ごとの掛け算・割り算）",
+    signature: "XMVECTOR XMVectorMultiply(FXMVECTOR V1, FXMVECTOR V2)\nXMVECTOR XMVectorDivide(FXMVECTOR V1, FXMVECTOR V2)",
+    keywords: ["XMVectorMultiply", "XMVectorDivide", "掛け算", "割り算", "乗算", "除算", "減衰", "摩擦"],
+    oneLiner: "2つのベクトルを x×x, y×y, z×z, w×w のように同じ要素同士で掛け算・割り算します。",
+    formula: {
+      expression: "Multiply = ( V1.x × V2.x ,  V1.y × V2.y ,  V1.z × V2.z ,  V1.w × V2.w )\nDivide   = ( V1.x / V2.x ,  V1.y / V2.y ,  V1.z / V2.z ,  V1.w / V2.w )",
+      note: "X, Y, Z ごとに違う倍率（例: 横は 0.9 倍で減速、縦の落下は 1.0 倍のまま）を掛けたいときに便利です。"
+    },
+    explanation: "`XMVectorScale` は全要素に同じ 1 つの数字を掛けますが、`XMVectorMultiply` は軸ごとに異なる倍率を掛けられます。色同士を混ぜる（乗算）計算や、空気抵抗・摩擦で X/Z 成分だけ減速させる処理によく使います。",
+    params: [
+      { name: "V1, V2", desc: "計算対象の 2 つの XMVECTOR（Divide では V2 に 0 を入れないこと）" }
+    ],
+    code: {
+      dx11: {
+        label: "DirectX 11",
+        snippet: `#include <DirectXMath.h>
+using namespace DirectX;
+
+XMVECTOR ApplyFriction(FXMVECTOR velocity) {
+    // X と Z (横移動) だけ 0.9 倍に減速し、Y (落下速度) はそのまま
+    XMVECTOR damping = XMVectorSet(0.9f, 1.0f, 0.9f, 1.0f);
+    return XMVectorMultiply(velocity, damping);
+}`
+      },
+      dx12: {
+        label: "DirectX 12",
+        snippet: `#include <DirectXMath.h>
+using namespace DirectX;
+
+XMVECTOR ApplyFriction(FXMVECTOR velocity) {
+    // X と Z (横移動) だけ 0.9 倍に減速し、Y (落下速度) はそのまま
+    XMVECTOR damping = XMVectorSet(0.9f, 1.0f, 0.9f, 1.0f);
+    return XMVectorMultiply(velocity, damping);
+}`
+      }
+    },
+    tips: "掛け算したい全要素が同じ数字なら、`XMVectorScale(v, 0.9f)` のほうが `XMVectorSet` を作らなくて済みます。",
+    terms: ["XMVECTOR", "SIMD"],
+    related: [
+      { id: "dxmath-vector-scale", label: "XMVectorScale（全要素に同じ倍率）" },
+      { id: "dxmath-vector-muladd", label: "XMVectorMultiplyAdd（掛けて足す）" }
+    ],
+    docUrl: "https://learn.microsoft.com/ja-jp/windows/win32/dxmath/ovw-xnamath-reference-functions"
+  },
+
+  // =========================================================================
+  // 6-3. DirectXMath: 積和演算（MultiplyAdd）
+  // =========================================================================
+  {
+    id: "dxmath-vector-muladd",
+    group: "dxmath",
+    category: "dxmath-calc",
+    categoryLabel: "移動・加減・補間",
+    versions: ["dx11", "dx12"],
+    badge: "DirectXMath",
+    title: "XMVectorMultiplyAdd（掛けてから足す「V1×V2＋V3」を1命令で計算）",
+    signature: "XMVECTOR XMVectorMultiplyAdd(FXMVECTOR V1, FXMVECTOR V2, FXMVECTOR V3)",
+    keywords: ["XMVectorMultiplyAdd", "積和", "FMA", "移動", "レイ", "直線上の点"],
+    oneLiner: "`V1 × V2 ＋ V3` をひとまとめに計算します。`位置 ＋ 速度 × 時間` や光線上の点 `Origin + Dir * t` の計算そのものです。",
+    formula: {
+      expression: "Result = (V1 × V2) + V3   =  ( V1.x·V2.x + V3.x , ... )",
+      note: "たとえば `Origin + Dir * t` を計算したいとき、`XMVectorMultiplyAdd(dir, XMVectorReplicate(t), origin)` と書けます。"
+    },
+    explanation: "ゲームプログラムでは「A に B を掛けて C を足す」計算が大量に出てきます。`XMVectorMultiplyAdd` は CPU の積和演算命令（FMA）を活かして高速かつ高精度に計算できます。",
+    params: [
+      { name: "V1, V2", desc: "最初に掛け算する 2 つのベクトル" },
+      { name: "V3", desc: "掛けた結果に足すベクトル" }
+    ],
+    code: {
+      dx11: {
+        label: "DirectX 11",
+        snippet: `#include <DirectXMath.h>
+using namespace DirectX;
+
+// 光線の原点 origin から方向 dir へ距離 dist 進んだ地点を求める
+XMVECTOR GetRayHitPoint(FXMVECTOR origin, FXMVECTOR dir, float dist) {
+    return XMVectorMultiplyAdd(dir, XMVectorReplicate(dist), origin);
+}`
+      },
+      dx12: {
+        label: "DirectX 12",
+        snippet: `#include <DirectXMath.h>
+using namespace DirectX;
+
+// 光線の原点 origin から方向 dir へ距離 dist 進んだ地点を求める
+XMVECTOR GetRayHitPoint(FXMVECTOR origin, FXMVECTOR dir, float dist) {
+    return XMVectorMultiplyAdd(dir, XMVectorReplicate(dist), origin);
+}`
+      }
+    },
+    tips: "`XMVectorNegativeMultiplySubtract(V1, V2, V3)` という「`V3 - (V1 × V2)`」を計算する兄弟関数もあります。",
+    terms: ["XMVECTOR", "SIMD"],
+    related: [
+      { id: "dxmath-vector-add", label: "XMVectorAdd（足し算）" },
+      { id: "dxmath-vector-mul-div", label: "XMVectorMultiply（掛け算）" }
+    ],
+    docUrl: "https://learn.microsoft.com/ja-jp/windows/win32/dxmath/ovw-xnamath-reference-functions"
+  },
+
+  // =========================================================================
+  // 6-4. DirectXMath: 符号反転 & 絶対値
+  // =========================================================================
+  {
+    id: "dxmath-vector-negate-abs",
+    group: "dxmath",
+    category: "dxmath-calc",
+    categoryLabel: "移動・加減・補間",
+    versions: ["dx11", "dx12"],
+    badge: "DirectXMath",
+    title: "XMVectorNegate / XMVectorAbs（逆向き反転と絶対値）",
+    signature: "XMVECTOR XMVectorNegate(FXMVECTOR V)\nXMVECTOR XMVectorAbs(FXMVECTOR V)",
+    keywords: ["XMVectorNegate", "XMVectorAbs", "反転", "逆向き", "絶対値", "符号", "マイナス"],
+    oneLiner: "ベクトルの向きを真逆にする（プラスとマイナス反転）のが `Negate`、マイナスを取って全部プラスにするのが `Abs` です。",
+    formula: {
+      expression: "Negate = ( -V.x ,  -V.y ,  -V.z ,  -V.w )\nAbs    = ( |V.x| , |V.y| , |V.z| , |V.w| )",
+      note: "「自分から見たカメラの後ろ向き」を作りたいときは `XMVectorNegate(forward)` 一発です。"
+    },
+    explanation: "壁にぶつかって跳ね返る前の符号反転や、2つの箱の距離の差を絶対値 `|A - B|` にして[[AABB]] 重なり判定をするときなどに使います。",
+    params: [
+      { name: "V", desc: "符号反転または絶対値にしたい XMVECTOR" }
+    ],
+    code: {
+      dx11: {
+        label: "DirectX 11",
+        snippet: `#include <DirectXMath.h>
+using namespace DirectX;
+
+void NegateAndAbsSample(FXMVECTOR a, FXMVECTOR b) {
+    XMVECTOR backward = XMVectorNegate(a);                  // -a (真後ろ)
+    XMVECTOR absDiff  = XMVectorAbs(XMVectorSubtract(a, b)); // |a - b|
+    (void)backward; (void)absDiff;
+}`
+      },
+      dx12: {
+        label: "DirectX 12",
+        snippet: `#include <DirectXMath.h>
+using namespace DirectX;
+
+void NegateAndAbsSample(FXMVECTOR a, FXMVECTOR b) {
+    XMVECTOR backward = XMVectorNegate(a);                  // -a (真後ろ)
+    XMVECTOR absDiff  = XMVectorAbs(XMVectorSubtract(a, b)); // |a - b|
+    (void)backward; (void)absDiff;
+}`
+      }
+    },
+    tips: "DirectXMath の演算子を使えば `-v` とも書けます（`XMVectorNegate(v)` と同じ意味です）。",
+    terms: ["XMVECTOR", "AABB"],
+    related: [
+      { id: "dxmath-vector-sub", label: "XMVectorSubtract（差を取る）" },
+      { id: "dxmath-bounding-box", label: "BoundingBox（AABB 判定）" }
+    ],
+    docUrl: "https://learn.microsoft.com/ja-jp/windows/win32/dxmath/ovw-xnamath-reference-functions"
+  },
+
+  // =========================================================================
+  // 6-5. DirectXMath: Min / Max / Clamp / Saturate
+  // =========================================================================
+  {
+    id: "dxmath-vector-min-max-clamp",
+    group: "dxmath",
+    category: "dxmath-calc",
+    categoryLabel: "移動・加減・補間",
+    versions: ["dx11", "dx12"],
+    badge: "DirectXMath",
+    title: "XMVectorMin / XMVectorMax / XMVectorClamp / XMVectorSaturate（範囲制限）",
+    signature: "XMVECTOR XMVectorClamp(FXMVECTOR V, FXMVECTOR Min, FXMVECTOR Max)\nXMVECTOR XMVectorSaturate(FXMVECTOR V)",
+    keywords: ["XMVectorMin", "XMVectorMax", "XMVectorClamp", "XMVectorSaturate", "クランプ", "範囲制限", "最小", "最大", "画面外防止"],
+    oneLiner: "座標がマップや画面の外に出ないように最小値・最大値で止めたり、色を `0.0 〜 1.0` の範囲に丸めたりします。",
+    formula: {
+      expression: "Min(A, B)         = ( min(Ax,Bx), min(Ay,By), ... )\nMax(A, B)         = ( max(Ax,Bx), max(Ay,By), ... )\nClamp(V, Mn, Mx)  = min(max(V, Mn), Mx)\nSaturate(V)       = Clamp(V, 0.0f, 1.0f)",
+      note: "4つの成分すべてを一気に範囲制限できるため、プレイヤーの移動範囲制限や色計算で重宝します。"
+    },
+    explanation: "`XMVectorClamp` を使うと `if (pos.x < -10) pos.x = -10; if (pos.x > 10) pos.x = 10;` のような `if` 文を x, y, z まとめて 1 行で書けます。`XMVectorSaturate` は 0.0〜1.0 に収める専用関数（色や補間率 `t` に最適）です。",
+    params: [
+      { name: "V", desc: "制限したい元の XMVECTOR" },
+      { name: "Min / Max", desc: "最小値ベクトルと最大値ベクトル" }
+    ],
+    code: {
+      dx11: {
+        label: "DirectX 11",
+        snippet: `#include <DirectXMath.h>
+using namespace DirectX;
+
+XMFLOAT3 ClampInsideStage(const XMFLOAT3& pos) {
+    XMVECTOR minBound = XMVectorSet(-10.0f, 0.0f, -10.0f, 0.0f);
+    XMVECTOR maxBound = XMVectorSet( 10.0f, 5.0f,  10.0f, 0.0f);
+
+    XMVECTOR clamped = XMVectorClamp(XMLoadFloat3(&pos), minBound, maxBound);
+    XMFLOAT3 out;
+    XMStoreFloat3(&out, clamped);
+    return out;
+}`
+      },
+      dx12: {
+        label: "DirectX 12",
+        snippet: `#include <DirectXMath.h>
+using namespace DirectX;
+
+XMFLOAT3 ClampInsideStage(const XMFLOAT3& pos) {
+    XMVECTOR minBound = XMVectorSet(-10.0f, 0.0f, -10.0f, 0.0f);
+    XMVECTOR maxBound = XMVectorSet( 10.0f, 5.0f,  10.0f, 0.0f);
+
+    XMVECTOR clamped = XMVectorClamp(XMLoadFloat3(&pos), minBound, maxBound);
+    XMFLOAT3 out;
+    XMStoreFloat3(&out, clamped);
+    return out;
+}`
+      }
+    },
+    tips: "モデル全頂点から `XMVectorMin` と `XMVectorMax` を取り続けると、モデルをぴったり囲む箱（[[AABB]]）の最小点・最大点が簡単に作れます。",
+    terms: ["XMVECTOR", "XMFLOAT3", "AABB"],
+    related: [
+      { id: "dxmath-bounding-box", label: "BoundingBox（AABB の当たり判定）" },
+      { id: "dxmath-vector-lerp", label: "XMVectorLerp（補間）" }
+    ],
+    docUrl: "https://learn.microsoft.com/ja-jp/windows/win32/dxmath/ovw-xnamath-reference-functions"
+  },
+
+  // =========================================================================
+  // 6-6. DirectXMath: 三角関数（Sin / Cos / SinCos）
+  // =========================================================================
+  {
+    id: "dxmath-vector-trig",
+    group: "dxmath",
+    category: "dxmath-calc",
+    categoryLabel: "移動・加減・補間",
+    versions: ["dx11", "dx12"],
+    badge: "DirectXMath",
+    title: "XMVectorSin / XMVectorCos / XMScalarSinCos（高速な sin・cos 計算）",
+    signature: "XMVECTOR XMVectorSin(FXMVECTOR V)\nvoid XMScalarSinCos(float* pSin, float* pCos, float Value)",
+    keywords: ["XMVectorSin", "XMVectorCos", "XMVectorSinCos", "XMScalarSinCos", "sin", "cos", "三角関数", "円運動", "弾幕", "ラジアン"],
+    oneLiner: "キャラクターの円運動や揺れる動き、全方位弾幕などに使う `sin` と `cos` を高速に計算します（1つなら `XMScalarSinCos`）。",
+    formula: {
+      expression: "円運動の座標:  x = center.x + radius × cos(angle),   z = center.z + radius × sin(angle)\nXMScalarSinCos(&s, &c, rad) → sin(rad) と cos(rad) を同時に計算",
+      note: "標準の `sinf()` と `cosf()` を別々に呼ぶより、`XMScalarSinCos` で同時に出すほうが高速です（角度は必ず[[ラジアン]]）。"
+    },
+    explanation: "角度から円周上の座標を出したり、時間 `time` を入れてふわふわ上下に浮かせる動き `sin(time)` を作ったりするときに使います。4 要素まとめて計算したいときは `XMVectorSinCos` を使います。",
+    params: [
+      { name: "pSin / pCos", desc: "sin と cos の結果を受け取る float 変数の[[ポインタ]]" },
+      { name: "Value / V", desc: "計算したい角度（ラジアン単位）" }
+    ],
+    code: {
+      dx11: {
+        label: "DirectX 11",
+        snippet: `#include <DirectXMath.h>
+using namespace DirectX;
+
+XMFLOAT3 OrbitAroundOrigin(float angleDeg, float radius) {
+    float s = 0.0f, c = 0.0f;
+    XMScalarSinCos(&s, &c, XMConvertToRadians(angleDeg));
+    return XMFLOAT3(radius * c, 0.0f, radius * s);
+}`
+      },
+      dx12: {
+        label: "DirectX 12",
+        snippet: `#include <DirectXMath.h>
+using namespace DirectX;
+
+XMFLOAT3 OrbitAroundOrigin(float angleDeg, float radius) {
+    float s = 0.0f, c = 0.0f;
+    XMScalarSinCos(&s, &c, XMConvertToRadians(angleDeg));
+    return XMFLOAT3(radius * c, 0.0f, radius * s);
+}`
+      }
+    },
+    tips: "引数に「度 (例: 45.0f)」をそのまま入れると意図しない角度になります。必ず `XMConvertToRadians` で変換しましょう。",
+    terms: ["ラジアン", "ポインタ", "XMFLOAT3"],
+    related: [
+      { id: "dxmath-angle-conv", label: "XMConvertToRadians（度→ラジアン）" },
+      { id: "dxmath-vector-dot", label: "XMVector3Dot（角度・cosθの計算）" }
+    ],
+    docUrl: "https://learn.microsoft.com/ja-jp/windows/win32/dxmath/ovw-xnamath-reference-functions"
+  },
+
+  // =========================================================================
+  // 6-7. DirectXMath: 平方根・べき乗・丸め
+  // =========================================================================
+  {
+    id: "dxmath-vector-sqrt-pow",
+    group: "dxmath",
+    category: "dxmath-calc",
+    categoryLabel: "移動・加減・補間",
+    versions: ["dx11", "dx12"],
+    badge: "DirectXMath",
+    title: "XMVectorSqrt / XMVectorPow / XMVectorFloor / XMVectorRound（数学・丸め）",
+    signature: "XMVECTOR XMVectorSqrt(FXMVECTOR V)\nXMVECTOR XMVectorPow(FXMVECTOR V1, FXMVECTOR V2)\nXMVECTOR XMVectorFloor(FXMVECTOR V)",
+    keywords: ["XMVectorSqrt", "XMVectorPow", "XMVectorFloor", "XMVectorRound", "XMVectorCeiling", "平方根", "累乗", "切り捨て", "四捨五入", "グリッド"],
+    oneLiner: "4つの数値まとめて平方根 `√`・べき乗 `x^y`・小数切り捨て（グリッド吸着）などを計算します。",
+    formula: {
+      expression: "Sqrt(V)   = ( √x, √y, √z, √w )\nPow(A, B) = ( Ax^Bx, Ay^By, Az^Bz, Aw^Bw )\nFloor(V)  = 小数点以下を切り捨て（例: 3.8 → 3.0, -1.2 → -2.0）",
+      note: "マイクラやパズルゲームのように座標をマス目にスナップしたいときは `XMVectorFloor` が便利です。"
+    },
+    explanation: "`XMVectorFloor`（切り捨て）・`XMVectorCeiling`（切り上げ）・`XMVectorRound`（丸め）はブロック配置やピクセル単位スナップでよく使います。`XMVectorPow` はガンマ補正（`pow(color, 2.2)`）や減衰カーブに活躍します。",
+    params: [
+      { name: "V", desc: "計算対象の XMVECTOR" },
+      { name: "V1, V2", desc: "XMVectorPow の底 (V1) と指数 (V2)" }
+    ],
+    code: {
+      dx11: {
+        label: "DirectX 11",
+        snippet: `#include <DirectXMath.h>
+using namespace DirectX;
+
+XMFLOAT3 SnapToGrid(const XMFLOAT3& pos, float gridSize) {
+    XMVECTOR p = XMLoadFloat3(&pos);
+    // マス目サイズで割って切り捨ててから掛け戻す
+    XMVECTOR snapped = XMVectorScale(XMVectorFloor(XMVectorScale(p, 1.0f / gridSize)), gridSize);
+    XMFLOAT3 out;
+    XMStoreFloat3(&out, snapped);
+    return out;
+}`
+      },
+      dx12: {
+        label: "DirectX 12",
+        snippet: `#include <DirectXMath.h>
+using namespace DirectX;
+
+XMFLOAT3 SnapToGrid(const XMFLOAT3& pos, float gridSize) {
+    XMVECTOR p = XMLoadFloat3(&pos);
+    // マス目サイズで割って切り捨ててから掛け戻す
+    XMVECTOR snapped = XMVectorScale(XMVectorFloor(XMVectorScale(p, 1.0f / gridSize)), gridSize);
+    XMFLOAT3 out;
+    XMStoreFloat3(&out, snapped);
+    return out;
+}`
+      }
+    },
+    tips: "負の数を `XMVectorSqrt` に渡すと `NaN` になるため注意してください。",
+    terms: ["XMVECTOR", "SIMD", "XMFLOAT3"],
+    related: [
+      { id: "dxmath-vector-length", label: "XMVector3Length（ベクトルの長さ）" },
+      { id: "dxmath-vector-min-max-clamp", label: "XMVectorClamp（範囲制限）" }
+    ],
+    docUrl: "https://learn.microsoft.com/ja-jp/windows/win32/dxmath/ovw-xnamath-reference-functions"
+  },
+
+  // =========================================================================
+  // 6-8. DirectXMath: ベクトル一致比較
+  // =========================================================================
+  {
+    id: "dxmath-vector-equal",
+    group: "dxmath",
+    category: "dxmath-calc",
+    categoryLabel: "移動・加減・補間",
+    versions: ["dx11", "dx12"],
+    badge: "DirectXMath",
+    title: "XMVector3Equal / XMVector3NearEqual（誤差を許す一致判定）",
+    signature: "bool XMVector3Equal(FXMVECTOR V1, FXMVECTOR V2)\nbool XMVector3NearEqual(FXMVECTOR V1, FXMVECTOR V2, FXMVECTOR Epsilon)",
+    keywords: ["XMVector3Equal", "XMVector3NearEqual", "比較", "一致", "誤差", "Epsilon", "ゴール判定"],
+    oneLiner: "2つの 3D ベクトルが同じ位置・値かを判定します。小数の計算誤差を許して「ほぼ同じ」を判定する `NearEqual` が実用的です。",
+    formula: {
+      expression: "NearEqual 条件（x, y, z すべてで成立）:\n  |V1.x - V2.x| <= Epsilon.x  かつ  |V1.y - V2.y| <= Epsilon.y  かつ  |V1.z - V2.z| <= Epsilon.z",
+      note: "浮動小数点 `float` は計算すると `0.9999999f` のような微小誤差が出るため、`==` の代わりに `NearEqual` を使うのが安全です。"
+    },
+    explanation: "XMVECTOR 同士を C++ の `==` でそのまま比べることはできません。`XMVector3Equal` は完全一致、`XMVector3NearEqual` は許容誤差 `Epsilon` 以内なら `true` を返します（`XMVector2NearEqual` や `XMVector4NearEqual` もあります）。",
+    params: [
+      { name: "V1, V2", desc: "比較したい 2 つの XMVECTOR" },
+      { name: "Epsilon", desc: "許容する誤差幅（例: XMVectorReplicate(0.001f)）" }
+    ],
+    code: {
+      dx11: {
+        label: "DirectX 11",
+        snippet: `#include <DirectXMath.h>
+using namespace DirectX;
+
+bool IsSamePosition(FXMVECTOR a, FXMVECTOR b) {
+    // 各成分の差が 0.001f 以内なら同じ場所とみなす
+    XMVECTOR eps = XMVectorReplicate(0.001f);
+    return XMVector3NearEqual(a, b, eps);
+}`
+      },
+      dx12: {
+        label: "DirectX 12",
+        snippet: `#include <DirectXMath.h>
+using namespace DirectX;
+
+bool IsSamePosition(FXMVECTOR a, FXMVECTOR b) {
+    // 各成分の差が 0.001f 以内なら同じ場所とみなす
+    XMVECTOR eps = XMVectorReplicate(0.001f);
+    return XMVector3NearEqual(a, b, eps);
+}`
+      }
+    },
+    tips: "「ベクトルがゼロかどうか」をすぐ確かめたいときは `XMVector3Equal(v, XMVectorZero())` が読みやすくて便利です。",
+    terms: ["XMVECTOR"],
+    related: [
+      { id: "dxmath-vector-length-sq", label: "XMVector3LengthSq（距離での近接判定）" },
+      { id: "dxmath-vector-set", label: "XMVectorZero（ゼロベクトル）" }
+    ],
+    docUrl: "https://learn.microsoft.com/ja-jp/windows/win32/dxmath/ovw-xnamath-reference-functions"
+  },
+
+  // =========================================================================
+  // 6-9. DirectXMath: 曲線補間（CatmullRom / Hermite）
+  // =========================================================================
+  {
+    id: "dxmath-vector-catmull-hermite",
+    group: "dxmath",
+    category: "dxmath-calc",
+    categoryLabel: "移動・加減・補間",
+    versions: ["dx11", "dx12"],
+    badge: "DirectXMath",
+    title: "XMVectorCatmullRom / XMVectorHermite（なめらかな曲線レール移動）",
+    signature: "XMVECTOR XMVectorCatmullRom(FXMVECTOR P0, FXMVECTOR P1, FXMVECTOR P2, GXMVECTOR P3, float t)",
+    keywords: ["XMVectorCatmullRom", "XMVectorHermite", "スプライン", "曲線", "カメラレール", "パス移動", "補間"],
+    oneLiner: "複数の通過点を通る「なめらかな曲線」の上を、カメラやコースターがカクッと折れずに移動するための補間計算です。",
+    formula: {
+      expression: "CatmullRom(P0, P1, P2, P3, t):\n  0.5 × ( 2·P1 + (-P0 + P2)·t + (2·P0 - 5·P1 + 4·P2 - P3)·t² + (-P0 + 3·P1 - 3·P2 + P3)·t³ )",
+      note: "P1 から P2 の間を `t = 0.0〜1.0` で滑らかに進みつつ、前後の点 P0 と P3 の位置を参考にしてカーブの曲がり具合を自動調整します。"
+    },
+    explanation: "`XMVectorLerp` は 2 点間をまっすぐ（直線で）つなぐため通過点でカクッと折れますが、`XMVectorCatmullRom` は前後の点を含めた 4 点を使って「すべての点の上を滑らかに通る曲線」を作ってくれます。",
+    params: [
+      { name: "P0, P1, P2, P3", desc: "順番に並ぶ4つの通過点（実際に移動するのは P1 → P2 の区間）" },
+      { name: "t", desc: "P1(0.0) から P2(1.0) までの進行割合" }
+    ],
+    code: {
+      dx11: {
+        label: "DirectX 11",
+        snippet: `#include <DirectXMath.h>
+using namespace DirectX;
+
+XMFLOAT3 EvalSmoothPath(FXMVECTOR p0, FXMVECTOR p1, FXMVECTOR p2, GXMVECTOR p3, float t) {
+    // P1 → P2 の間を滑らかなスプライン曲線で移動
+    XMVECTOR pos = XMVectorCatmullRom(p0, p1, p2, p3, t);
+    XMFLOAT3 out;
+    XMStoreFloat3(&out, pos);
+    return out;
+}`
+      },
+      dx12: {
+        label: "DirectX 12",
+        snippet: `#include <DirectXMath.h>
+using namespace DirectX;
+
+XMFLOAT3 EvalSmoothPath(FXMVECTOR p0, FXMVECTOR p1, FXMVECTOR p2, GXMVECTOR p3, float t) {
+    // P1 → P2 の間を滑らかなスプライン曲線で移動
+    XMVECTOR pos = XMVectorCatmullRom(p0, p1, p2, p3, t);
+    XMFLOAT3 out;
+    XMStoreFloat3(&out, pos);
+    return out;
+}`
+      }
+    },
+    tips: "最初の区間（スタート点から 2 番目の点）を描くときは、`P0` に `P1` と同じ点を入れて渡すときれいに始まります。",
+    terms: ["XMVECTOR", "XMFLOAT3"],
+    related: [
+      { id: "dxmath-vector-lerp", label: "XMVectorLerp（直線の補間）" },
+      { id: "dxmath-quat-collision", label: "XMQuaternionSlerp（回転の滑らかな補間）" }
+    ],
+    docUrl: "https://learn.microsoft.com/ja-jp/windows/win32/dxmath/ovw-xnamath-reference-functions"
+  },
+
+  // =========================================================================
   // 7. DirectXMath: 長さ・距離
   // =========================================================================
   {
@@ -758,6 +1492,185 @@ XMFLOAT3 GetMoveVector(float inputX, float inputZ, float speed, float dt) {
     related: [
       { id: "dxmath-vector-scale", label: "XMVectorScale（正規化ベクトルに速度を掛ける）" },
       { id: "dxmath-vector-dot", label: "XMVector3Dot（正規化後に角度を求める）" }
+    ],
+    docUrl: "https://learn.microsoft.com/ja-jp/windows/win32/dxmath/ovw-xnamath-reference-functions"
+  },
+
+  // =========================================================================
+  // 9-2. DirectXMath: 2D ベクトル専用計算
+  // =========================================================================
+  {
+    id: "dxmath-vector2-ops",
+    group: "dxmath",
+    category: "dxmath-length",
+    categoryLabel: "距離・長さ・正規化",
+    versions: ["dx11", "dx12"],
+    badge: "DirectXMath",
+    title: "XMVector2Length / XMVector2Normalize / XMVector2Dot / XMVector2Cross（2D計算）",
+    signature: "XMVECTOR XMVector2Length(FXMVECTOR V)\nXMVECTOR XMVector2Normalize(FXMVECTOR V)\nXMVECTOR XMVector2Dot(FXMVECTOR V1, FXMVECTOR V2)\nXMVECTOR XMVector2Cross(FXMVECTOR V1, FXMVECTOR V2)",
+    keywords: ["XMVector2Length", "XMVector2Normalize", "XMVector2Dot", "XMVector2Cross", "2D", "XY", "2Dゲーム", "左右判定", "距離"],
+    oneLiner: "2D ゲームで「X と Y だけ」を使って距離・正規化・内積・2D外積（時計回り/反時計回りの判定）を行います。",
+    formula: {
+      expression: "2D長さ:  √(x² + y²)\n2D内積:  x1·x2 + y1·y2 = |V1||V2|cosθ\n2D外積:  x1·y2 - y1·x2  (スカラー値: 符号で左右・回転向きがわかる)",
+      note: "3D 用関数（`XMVector3*`）と違い、Z や W にゴミが入っていても無視して X と Y だけで安全に計算してくれます。"
+    },
+    explanation: "シューティングやアクションなどの 2D ゲームでは `XMVector2Length` / `XMVector2Normalize` を使います。特に `XMVector2Cross` は 2 つの 2D 方向ベクトルが「右回りか左回りか」を 1 つの数値のプラス・マイナスで教えてくれる便利な関数です。",
+    params: [
+      { name: "V, V1, V2", desc: "2D 座標・ベクトルを入れた XMVECTOR（z, w は計算に使われない）" }
+    ],
+    code: {
+      dx11: {
+        label: "DirectX 11",
+        snippet: `#include <DirectXMath.h>
+using namespace DirectX;
+
+// 2Dゲーム: 相手が自分の向き(forward2d)より右にあるか左にあるか判定
+float CheckLeftOrRight2D(const XMFLOAT2& forward2d, const XMFLOAT2& toEnemy2d) {
+    XMVECTOR f = XMVector2Normalize(XMLoadFloat2(&forward2d));
+    XMVECTOR t = XMVector2Normalize(XMLoadFloat2(&toEnemy2d));
+    return XMVectorGetX(XMVector2Cross(f, t)); // 符号で左右がわかる
+}`
+      },
+      dx12: {
+        label: "DirectX 12",
+        snippet: `#include <DirectXMath.h>
+using namespace DirectX;
+
+// 2Dゲーム: 相手が自分の向き(forward2d)より右にあるか左にあるか判定
+float CheckLeftOrRight2D(const XMFLOAT2& forward2d, const XMFLOAT2& toEnemy2d) {
+    XMVECTOR f = XMVector2Normalize(XMLoadFloat2(&forward2d));
+    XMVECTOR t = XMVector2Normalize(XMLoadFloat2(&toEnemy2d));
+    return XMVectorGetX(XMVector2Cross(f, t)); // 符号で左右がわかる
+}`
+      }
+    },
+    tips: "見下ろし型 3D ゲーム（X と Z で動く）の場合は 2D ではなく `XMVector3*`（Y=0 にする）を使ってください。",
+    terms: ["XMVECTOR", "内積", "外積"],
+    related: [
+      { id: "dxmath-load-store-2d-4d", label: "XMLoadFloat2 / XMStoreFloat2（2D読み込み）" },
+      { id: "dxmath-vector-length", label: "XMVector3Length（3D版の距離）" }
+    ],
+    docUrl: "https://learn.microsoft.com/ja-jp/windows/win32/dxmath/ovw-xnamath-reference-functions"
+  },
+
+  // =========================================================================
+  // 9-3. DirectXMath: 反射ベクトル（壁バウンド）
+  // =========================================================================
+  {
+    id: "dxmath-vector-reflect-refract",
+    group: "dxmath",
+    category: "dxmath-length",
+    categoryLabel: "距離・長さ・正規化",
+    versions: ["dx11", "dx12"],
+    badge: "DirectXMath",
+    title: "XMVector3Reflect / XMVector3Refract（壁・床での跳ね返り・屈折計算）",
+    signature: "XMVECTOR XMVector3Reflect(FXMVECTOR Incident, FXMVECTOR Normal)\nXMVECTOR XMVector3Refract(FXMVECTOR Incident, FXMVECTOR Normal, float RefractionIndex)",
+    keywords: ["XMVector3Reflect", "XMVector3Refract", "反射", "跳ね返り", "バウンド", "ビリヤード", "法線", "反射ベクトル"],
+    oneLiner: "ボールや弾が壁に当たったときの「跳ね返り方向（[[反射ベクトル]]）」を一発で計算します。",
+    formula: {
+      expression: "反射ベクトル R = I - 2 × (I · N) × N\n※ I = 入射ベクトル（進む向き）, N = 壁の法線（長さ1に正規化必須）",
+      note: "壁に垂直にめり込む成分 `(I · N) × N` を 2 倍して引き算することで、入射角と反射角が等しい完璧な跳ね返りになります。"
+    },
+    explanation: "ブロック崩し・ピンボール・跳弾する銃弾・水面反射シェーダーの計算などでよく使います。壁の[[法線]] `N` さえわかれば自分で公式を書かなくても 1 行で求められます。",
+    params: [
+      { name: "Incident", desc: "壁に向かって飛んできた進行方向（または速度）ベクトル I" },
+      { name: "Normal", desc: "壁が向いている垂直方向（長さ 1 に正規化した法線 N）" }
+    ],
+    code: {
+      dx11: {
+        label: "DirectX 11",
+        snippet: `#include <DirectXMath.h>
+using namespace DirectX;
+
+XMFLOAT3 BounceBall(const XMFLOAT3& velocity, const XMFLOAT3& wallNormal) {
+    XMVECTOR v = XMLoadFloat3(&velocity);
+    XMVECTOR n = XMVector3Normalize(XMLoadFloat3(&wallNormal));
+
+    // 壁で跳ね返った新しい速度ベクトル
+    XMVECTOR reflected = XMVector3Reflect(v, n);
+
+    XMFLOAT3 out;
+    XMStoreFloat3(&out, reflected);
+    return out;
+}`
+      },
+      dx12: {
+        label: "DirectX 12",
+        snippet: `#include <DirectXMath.h>
+using namespace DirectX;
+
+XMFLOAT3 BounceBall(const XMFLOAT3& velocity, const XMFLOAT3& wallNormal) {
+    XMVECTOR v = XMLoadFloat3(&velocity);
+    XMVECTOR n = XMVector3Normalize(XMLoadFloat3(&wallNormal));
+
+    // 壁で跳ね返った新しい速度ベクトル
+    XMVECTOR reflected = XMVector3Reflect(v, n);
+
+    XMFLOAT3 out;
+    XMStoreFloat3(&out, reflected);
+    return out;
+}`
+      }
+    },
+    tips: "`Normal` が長さ 1 でないと跳ね返りスピードが変わってしまうので、必ず `XMVector3Normalize` してから渡してください。",
+    terms: ["反射ベクトル", "法線", "単位ベクトル", "内積"],
+    related: [
+      { id: "dxmath-vector-dot", label: "XMVector3Dot（反射式で使われる内積）" },
+      { id: "dxmath-matrix-shadow-reflect", label: "XMMatrixReflect（鏡面反転行列）" }
+    ],
+    docUrl: "https://learn.microsoft.com/ja-jp/windows/win32/dxmath/ovw-xnamath-reference-functions"
+  },
+
+  // =========================================================================
+  // 9-4. DirectXMath: 直線と点の距離
+  // =========================================================================
+  {
+    id: "dxmath-vector-distance-line",
+    group: "dxmath",
+    category: "dxmath-length",
+    categoryLabel: "距離・長さ・正規化",
+    versions: ["dx11", "dx12"],
+    badge: "DirectXMath",
+    title: "XMVector3LinePointDistance（直線・レールとキャラクターの最短距離）",
+    signature: "XMVECTOR XMVector3LinePointDistance(FXMVECTOR LinePoint1, FXMVECTOR LinePoint2, FXMVECTOR Point)",
+    keywords: ["XMVector3LinePointDistance", "線と点の距離", "直線", "最短距離", "レーザー", "コース外判定"],
+    oneLiner: "2点が作る直線（レールやレーザーの軌道）から、指定した点（キャラ）までの最短の垂直距離を求めます。",
+    formula: {
+      expression: "d = | (Point - P1) × (P2 - P1) | / | P2 - P1 |",
+      note: "平行四辺形の面積（[[外積]]の大きさ）を底辺の長さ（直線の向き）で割ることで、高さ＝最短距離を求めています。"
+    },
+    explanation: "細いレーザー光線とキャラクターの当たり判定や、レースゲームのセンターラインからどれだけ外れたかを測るときに便利です。",
+    params: [
+      { name: "LinePoint1, LinePoint2", desc: "直線が通る 2 つの 3D 座標点" },
+      { name: "Point", desc: "距離を測りたい点（キャラクター位置など）" }
+    ],
+    code: {
+      dx11: {
+        label: "DirectX 11",
+        snippet: `#include <DirectXMath.h>
+using namespace DirectX;
+
+bool IsHitLaserLine(FXMVECTOR laserA, FXMVECTOR laserB, FXMVECTOR targetPos, float radius) {
+    float dist = XMVectorGetX(XMVector3LinePointDistance(laserA, laserB, targetPos));
+    return dist <= radius;
+}`
+      },
+      dx12: {
+        label: "DirectX 12",
+        snippet: `#include <DirectXMath.h>
+using namespace DirectX;
+
+bool IsHitLaserLine(FXMVECTOR laserA, FXMVECTOR laserB, FXMVECTOR targetPos, float radius) {
+    float dist = XMVectorGetX(XMVector3LinePointDistance(laserA, laserB, targetPos));
+    return dist <= radius;
+}`
+      }
+    },
+    tips: "無限に長い「直線」との距離を測る関数なので、レーザーの先端と終端の間の「線分」だけで判定したい場合は前後範囲チェックも組み合わせます。",
+    terms: ["外積", "XMVECTOR"],
+    related: [
+      { id: "dxmath-vector-length", label: "XMVector3Length（点と点の距離）" },
+      { id: "dxmath-plane", label: "XMPlaneDotCoord（平面と点の距離）" }
     ],
     docUrl: "https://learn.microsoft.com/ja-jp/windows/win32/dxmath/ovw-xnamath-reference-functions"
   },
@@ -959,33 +1872,26 @@ void AngleConversionSample() {
   },
 
   // =========================================================================
-  // 13. DirectXMath: 単位・移動・拡大行列
+  // 12-2. DirectXMath: 2つのベクトルのなす角
   // =========================================================================
   {
-    id: "dxmath-matrix-srt",
+    id: "dxmath-vector-angle-between",
     group: "dxmath",
-    category: "dxmath-matrix",
-    categoryLabel: "行列（移動・拡大・回転）",
+    category: "dxmath-angle",
+    categoryLabel: "角度・向き（内積と外積）",
     versions: ["dx11", "dx12"],
     badge: "DirectXMath",
-    title: "XMMatrixIdentity / XMMatrixTranslation / XMMatrixScaling（移動・拡大行列）",
-    signature: "XMMATRIX XMMatrixIdentity()\nXMMATRIX XMMatrixTranslation(float OffsetX, float OffsetY, float OffsetZ)\nXMMATRIX XMMatrixScaling(float ScaleX, float ScaleY, float ScaleZ)",
-    keywords: ["XMMatrixIdentity", "XMMatrixTranslation", "XMMatrixScaling", "行列", "移動行列", "拡大行列", "単位行列", "位置", "スケール"],
-    oneLiner: "3Dモデルを「移動（Translation）」させたり「拡大・縮小（Scaling）」させたりするための 4×4 [[行列]] を作ります。",
+    title: "XMVector3AngleBetweenVectors / AngleBetweenNormals（2方向の角度差）",
+    signature: "XMVECTOR XMVector3AngleBetweenVectors(FXMVECTOR V1, FXMVECTOR V2)\nXMVECTOR XMVector3AngleBetweenNormals(FXMVECTOR N1, FXMVECTOR N2)",
+    keywords: ["XMVector3AngleBetweenVectors", "XMVector3AngleBetweenNormals", "角度", "角度差", "ラジアン", "向き差", "内積"],
+    oneLiner: "2つのベクトルが作る角度（0 〜 π [[ラジアン]]）を、自分で `acosf` や正規化を書かずに一発で求めます。",
     formula: {
-      expression: "位置 (x, y, z, 1) に下の「移動行列」を左から掛けると → (x + tx, y + ty, z + tz, 1)\n位置 (x, y, z, 1) に「拡大行列」を掛けると → (x × sx, y × sy, z × sz, 1)",
-      matrix: [
-        ["1", "0", "0", "0"],
-        ["0", "1", "0", "0"],
-        ["0", "0", "1", "0"],
-        ["tx", "ty", "tz", "1"]
-      ],
-      note: "上は「移動行列」の中身です。DirectXMath は行ベクトル方式なので、4行目に移動量 (tx, ty, tz) が入ります。拡大行列では斜め対角に (sx, sy, sz, 1) が入ります。"
+      expression: "θ = arccos( (V1 · V2) / (|V1| × |V2|) )   [0 〜 π ラジアン = 0° 〜 180°]",
+      note: "内部でクランプ処理もしてくれるため、`acosf(1.000001f)` で `NaN` になる落とし穴を防いで安全に角度が出せます。"
     },
-    explanation: "`XMMatrixIdentity()` は「何もしない（1倍・移動0・回転0）」という基準の単位行列を作ります。初期化時は必ず `Identity` を入れておき、実際の描画前に `Translation` や `Scaling` で動かします。",
+    explanation: "「プレイヤーが今向いている方向と、目標の方向が何度ズレているか」を知りたいときに、`XMVector3Dot` + `acosf` を手書きする代わりに使える安全・便利な関数です。",
     params: [
-      { name: "OffsetX, OffsetY, OffsetZ", desc: "X・Y・Z 方向への移動量（ワールド座標）" },
-      { name: "ScaleX, ScaleY, ScaleZ", desc: "X・Y・Z 方向の拡大率（元の大きさが 1.0f、2倍なら 2.0f）" }
+      { name: "V1, V2", desc: "角度を測りたい 2 つのベクトル（Normal 版は長さ1に正規化済み用）" }
     ],
     code: {
       dx11: {
@@ -993,11 +1899,9 @@ void AngleConversionSample() {
         snippet: `#include <DirectXMath.h>
 using namespace DirectX;
 
-XMMATRIX BuildMoveAndScale(XMFLOAT3 pos, XMFLOAT3 scale) {
-    XMMATRIX S = XMMatrixScaling(scale.x, scale.y, scale.z);
-    XMMATRIX T = XMMatrixTranslation(pos.x, pos.y, pos.z);
-    // 拡大してから移動（S * T）
-    return S * T;
+float GetAngleDegrees(FXMVECTOR dirA, FXMVECTOR dirB) {
+    float rad = XMVectorGetX(XMVector3AngleBetweenVectors(dirA, dirB));
+    return XMConvertToDegrees(rad); // 度(0〜180)にして返す
 }`
       },
       dx12: {
@@ -1005,51 +1909,43 @@ XMMATRIX BuildMoveAndScale(XMFLOAT3 pos, XMFLOAT3 scale) {
         snippet: `#include <DirectXMath.h>
 using namespace DirectX;
 
-XMMATRIX BuildMoveAndScale(XMFLOAT3 pos, XMFLOAT3 scale) {
-    XMMATRIX S = XMMatrixScaling(scale.x, scale.y, scale.z);
-    XMMATRIX T = XMMatrixTranslation(pos.x, pos.y, pos.z);
-    // 拡大してから移動（S * T）
-    return S * T;
+float GetAngleDegrees(FXMVECTOR dirA, FXMVECTOR dirB) {
+    float rad = XMVectorGetX(XMVector3AngleBetweenVectors(dirA, dirB));
+    return XMConvertToDegrees(rad); // 度(0〜180)にして返す
 }`
       }
     },
-    tips: "掛け算の順番が「移動 → 拡大」になると、移動距離まで拡大されて意図しない場所へ飛んでしまいます。基本は **Scale → Rotate → Translate（S * R * T）** の順です。",
-    terms: ["行列", "XMMATRIX"],
+    tips: "すでに両方のベクトルが長さ 1 に正規化済みなら、`XMVector3AngleBetweenNormals` の方が長さ計算を省けて速いです。",
+    terms: ["ラジアン", "内積", "単位ベクトル"],
     related: [
-      { id: "dxmath-matrix-rot", label: "XMMatrixRotationX/Y/Z（回転行列）" },
-      { id: "dxmath-matrix-ops", label: "XMMatrixMultiply / Transpose（行列合成）" }
+      { id: "dxmath-vector-dot", label: "XMVector3Dot（内積の仕組み）" },
+      { id: "dxmath-angle-conv", label: "XMConvertToDegrees（ラジアン→度変換）" }
     ],
     docUrl: "https://learn.microsoft.com/ja-jp/windows/win32/dxmath/ovw-xnamath-reference-functions"
   },
 
   // =========================================================================
-  // 14. DirectXMath: 回転行列
+  // 12-3. DirectXMath: クォータニオンでベクトルを直接回転
   // =========================================================================
   {
-    id: "dxmath-matrix-rot",
+    id: "dxmath-vector-rotate-quat",
     group: "dxmath",
-    category: "dxmath-matrix",
-    categoryLabel: "行列（移動・拡大・回転）",
+    category: "dxmath-angle",
+    categoryLabel: "角度・向き（内積と外積）",
     versions: ["dx11", "dx12"],
     badge: "DirectXMath",
-    title: "XMMatrixRotationX / Y / Z / XMMatrixRotationRollPitchYaw（回転行列）",
-    signature: "XMMATRIX XMMatrixRotationY(float Angle)\nXMMATRIX XMMatrixRotationRollPitchYaw(float Pitch, float Yaw, float Roll)",
-    keywords: ["XMMatrixRotationX", "XMMatrixRotationY", "XMMatrixRotationZ", "XMMatrixRotationRollPitchYaw", "回転", "回転行列", "Pitch", "Yaw", "Roll", "ラジアン"],
-    oneLiner: "モデルを X軸・Y軸・Z軸まわりに回転させる 4×4 [[行列]] を作ります。引数の角度は必ず[[ラジアン]]で渡します。",
+    title: "XMVector3Rotate / XMVector3InverseRotate（クォータニオンでベクトルを回転）",
+    signature: "XMVECTOR XMVector3Rotate(FXMVECTOR V, FXMVECTOR RotationQuaternion)\nXMVECTOR XMVector3InverseRotate(FXMVECTOR V, FXMVECTOR RotationQuaternion)",
+    keywords: ["XMVector3Rotate", "XMVector3InverseRotate", "ベクトル回転", "クォータニオン", "方向回転", "カメラオフセット"],
+    oneLiner: "4×4 [[行列]] をわざわざ作らなくても、[[クォータニオン]]を使って 3D ベクトルを直接クルッと回転させます。",
     formula: {
-      expression: "例: Z軸まわり回転 (x', y') = ( x cosθ - y sinθ ,  x sinθ + y cosθ )",
-      matrix: [
-        ["cosθ", "sinθ", "0", "0"],
-        ["-sinθ", "cosθ", "0", "0"],
-        ["0", "0", "1", "0"],
-        ["0", "0", "0", "1"]
-      ],
-      note: "上は Z 軸回転行列です。三角関数 cos と sin の組み合わせで、点の原点からの距離を保ったままクルッと回します。"
+      expression: "V' = Q × (V, 0) × Q⁻¹\n※ InverseRotate は逆回転 (Q⁻¹ × (V, 0) × Q)",
+      note: "「キャラクターの現在の回転 `qRot` を、前向きベクトル `(0, 0, 1)` やカメラ追従オフセット `(0, 2, -5)` に適用する」場面でよく使います。"
     },
-    explanation: "キャラクターの左右の向き（首振り）を変えるなら Y 軸回転 `XMMatrixRotationY`、飛行機の姿勢のように3軸まとめて回すなら `XMMatrixRotationRollPitchYaw(Pitch, Yaw, Roll)` を使います。Pitch=X軸(上下首振り)、Yaw=Y軸(左右向き)、Roll=Z軸(横傾き) です。",
+    explanation: "三人称カメラで「プレイヤーが右を向いたら、カメラの追従位置もプレイヤーの後ろ側に一緒に回り込む」処理は、`XMVector3Rotate(cameraOffset, playerQuat)` 1 行で書けます。",
     params: [
-      { name: "Angle", desc: "回転させる角度（ラジアン単位。XMConvertToRadians で変換する）" },
-      { name: "Pitch, Yaw, Roll", desc: "X軸・Y軸・Z軸の回転角（ラジアン。順番は Roll → Pitch → Yaw で適用）" }
+      { name: "V", desc: "回転させたい 3D ベクトルやオフセット座標" },
+      { name: "RotationQuaternion", desc: "回転を表す単位クォータニオン" }
     ],
     code: {
       dx11: {
@@ -1057,87 +1953,12 @@ XMMATRIX BuildMoveAndScale(XMFLOAT3 pos, XMFLOAT3 scale) {
         snippet: `#include <DirectXMath.h>
 using namespace DirectX;
 
-XMMATRIX BuildWorldMatrix(XMFLOAT3 pos, XMFLOAT3 rotDeg, XMFLOAT3 scale) {
-    XMMATRIX S = XMMatrixScaling(scale.x, scale.y, scale.z);
-    XMMATRIX R = XMMatrixRotationRollPitchYaw(
-        XMConvertToRadians(rotDeg.x),
-        XMConvertToRadians(rotDeg.y),
-        XMConvertToRadians(rotDeg.z)
-    );
-    XMMATRIX T = XMMatrixTranslation(pos.x, pos.y, pos.z);
+XMFLOAT3 GetRotatedForward(float yawDeg) {
+    XMVECTOR q = XMQuaternionRotationAxis(XMVectorSet(0, 1, 0, 0), XMConvertToRadians(yawDeg));
+    XMVECTOR forward = XMVector3Rotate(XMVectorSet(0, 0, 1, 0), q);
 
-    // 1.拡大 → 2.回転 → 3.移動 の順で掛ける
-    return S * R * T;
-}`
-      },
-      dx12: {
-        label: "DirectX 12",
-        snippet: `#include <DirectXMath.h>
-using namespace DirectX;
-
-XMMATRIX BuildWorldMatrix(XMFLOAT3 pos, XMFLOAT3 rotDeg, XMFLOAT3 scale) {
-    XMMATRIX S = XMMatrixScaling(scale.x, scale.y, scale.z);
-    XMMATRIX R = XMMatrixRotationRollPitchYaw(
-        XMConvertToRadians(rotDeg.x),
-        XMConvertToRadians(rotDeg.y),
-        XMConvertToRadians(rotDeg.z)
-    );
-    XMMATRIX T = XMMatrixTranslation(pos.x, pos.y, pos.z);
-
-    // 1.拡大 → 2.回転 → 3.移動 の順で掛ける
-    return S * R * T;
-}`
-      }
-    },
-    tips: "3Dゲームでは「Y軸が上」なので、地面を走る車のハンドル操作やキャラの振り向きは `XMMatrixRotationY` を一番よく使います。",
-    terms: ["行列", "XMMATRIX", "ラジアン"],
-    related: [
-      { id: "dxmath-angle-conv", label: "XMConvertToRadians（度→ラジアン変換）" },
-      { id: "dxmath-matrix-srt", label: "XMMatrixTranslation / Scaling（移動・拡大）" },
-      { id: "dxmath-quat-collision", label: "XMQuaternionRotationAxis（任意軸回転）" }
-    ],
-    docUrl: "https://learn.microsoft.com/ja-jp/windows/win32/dxmath/ovw-xnamath-reference-functions"
-  },
-
-  // =========================================================================
-  // 15. DirectXMath: 行列の合成・転置・逆行列
-  // =========================================================================
-  {
-    id: "dxmath-matrix-ops",
-    group: "dxmath",
-    category: "dxmath-matrix",
-    categoryLabel: "行列（移動・拡大・回転）",
-    versions: ["dx11", "dx12"],
-    badge: "DirectXMath",
-    title: "XMMatrixMultiply / XMMatrixTranspose / XMMatrixInverse（合成・転置・逆行列）",
-    signature: "XMMATRIX XMMatrixMultiply(FXMMATRIX M1, CXMMATRIX M2)\nXMMATRIX XMMatrixTranspose(FXMMATRIX M)\nXMMATRIX XMMatrixInverse(XMVECTOR* pDeterminant, FXMMATRIX M)",
-    keywords: ["XMMatrixMultiply", "XMMatrixTranspose", "XMMatrixInverse", "行列", "掛け算", "合成", "WVP", "行列の転置", "逆行列"],
-    oneLiner: "複数の行列を1つに合体（Multiply）、シェーダー用に縦横入れ替え（Transpose）、元の座標に戻す逆変換（Inverse）を行います。",
-    formula: {
-      expression: "合成 (Multiply):  WVP = World × View × Projection  （各行と各列の内積）\n転置 (Transpose): Mᵀ[row][col] = M[col][row]          （縦と横を入れ替える）\n逆行列 (Inverse): M × M⁻¹ = Identity                 （変換を打ち消して元に戻す）",
-      note: "行列は `M1 * M2` と `M2 * M1` で結果がまったく変わります。DirectXMath では「やりたい順番そのままに左から右へ掛ける」のが鉄則です。"
-    },
-    explanation: "ワールド行列・ビュー行列・プロジェクション行列を `XMMatrixMultiply`（または `*`）で1枚の WVP 行列にまとめると、シェーダー側で頂点ごとに行列を1回掛けるだけで済みます。そして[[定数バッファ]]へ送る直前に [[行列の転置]]（`XMMatrixTranspose`）を行うのを忘れないようにしましょう。",
-    params: [
-      { name: "M1, M2", desc: "順番に合成したい2つの行列（M1 の後に M2 を適用）" },
-      { name: "M", desc: "転置または逆行列を求めたい XMMATRIX" },
-      { name: "pDeterminant", desc: "行列式が不要な場合は nullptr を渡せる" }
-    ],
-    code: {
-      dx11: {
-        label: "DirectX 11",
-        snippet: `#include <DirectXMath.h>
-using namespace DirectX;
-
-XMFLOAT4X4 MakeShaderWVP(FXMMATRIX world, CXMMATRIX view, CXMMATRIX proj) {
-    // 1. ワールド → ビュー → プロジェクション の順に合成
-    XMMATRIX wvp = XMMatrixMultiply(XMMatrixMultiply(world, view), proj);
-
-    // 2. HLSL (既定の列優先) に渡すため転置する
-    XMMATRIX transposed = XMMatrixTranspose(wvp);
-
-    XMFLOAT4X4 out;
-    XMStoreFloat4x4(&out, transposed);
+    XMFLOAT3 out;
+    XMStoreFloat3(&out, forward);
     return out;
 }`
       },
@@ -1146,513 +1967,22 @@ XMFLOAT4X4 MakeShaderWVP(FXMMATRIX world, CXMMATRIX view, CXMMATRIX proj) {
         snippet: `#include <DirectXMath.h>
 using namespace DirectX;
 
-XMFLOAT4X4 MakeShaderWVP(FXMMATRIX world, CXMMATRIX view, CXMMATRIX proj) {
-    // 1. ワールド → ビュー → プロジェクション の順に合成
-    XMMATRIX wvp = XMMatrixMultiply(XMMatrixMultiply(world, view), proj);
+XMFLOAT3 GetRotatedForward(float yawDeg) {
+    XMVECTOR q = XMQuaternionRotationAxis(XMVectorSet(0, 1, 0, 0), XMConvertToRadians(yawDeg));
+    XMVECTOR forward = XMVector3Rotate(XMVectorSet(0, 0, 1, 0), q);
 
-    // 2. HLSL (既定の列優先) に渡すため転置する
-    XMMATRIX transposed = XMMatrixTranspose(wvp);
-
-    XMFLOAT4X4 out;
-    XMStoreFloat4x4(&out, transposed);
+    XMFLOAT3 out;
+    XMStoreFloat3(&out, forward);
     return out;
 }`
       }
     },
-    tips: "「画面が真っ黒で何も出ない」原因の上位が、[[定数バッファ]]へ送る前の `XMMatrixTranspose` 忘れです（または HLSL 側に `row_major float4x4` と書けば転置不要にできます）。",
-    terms: ["行列", "XMMATRIX", "行列の転置", "定数バッファ", "HLSL"],
+    tips: "行列を使わずにベクトルの回転だけしたいときは、`XMMatrixRotationQuaternion` + `XMVector3TransformNormal` よりこの関数がシンプルです。",
+    terms: ["クォータニオン", "行列", "ラジアン"],
     related: [
-      { id: "dxmath-matrix-camera", label: "XMMatrixLookAtLH / PerspectiveFovLH（カメラと投影）" },
-      { id: "dx-create-buffer", label: "定数バッファ・頂点バッファの作成" }
+      { id: "dxmath-quat-collision", label: "XMQuaternionRotationAxis（回転クォータニオン作成）" },
+      { id: "dxmath-vector-transform-normal", label: "XMVector3TransformNormal（行列での方向変換）" }
     ],
     docUrl: "https://learn.microsoft.com/ja-jp/windows/win32/dxmath/ovw-xnamath-reference-functions"
-  },
-
-  // =========================================================================
-  // 16. DirectXMath: カメラと投影行列
-  // =========================================================================
-  {
-    id: "dxmath-matrix-camera",
-    group: "dxmath",
-    category: "dxmath-camera",
-    categoryLabel: "カメラ・投影（3D/2D）",
-    versions: ["dx11", "dx12"],
-    badge: "DirectXMath",
-    title: "XMMatrixLookAtLH / XMMatrixPerspectiveFovLH / XMMatrixOrthographicLH（カメラ・投影）",
-    signature: "XMMATRIX XMMatrixLookAtLH(FXMVECTOR Eye, FXMVECTOR Focus, FXMVECTOR Up)\nXMMATRIX XMMatrixPerspectiveFovLH(float FovAngleY, float AspectRatio, float NearZ, float FarZ)",
-    keywords: ["XMMatrixLookAtLH", "XMMatrixPerspectiveFovLH", "XMMatrixOrthographicLH", "カメラ", "ビュー行列", "プロジェクション", "遠近法", "視野角", "2D", "左手座標系"],
-    oneLiner: "「カメラをどこに置いてどこを見るか（View）」と「遠くのものを小さく映す遠近感（Projection）」の行列を作ります。",
-    formula: {
-      expression: "View軸:  zAxis = normalize(Focus - Eye),  xAxis = normalize(Up × zAxis),  yAxis = zAxis × xAxis\n投影幅:  h = 1 / tan(FovY / 2),  w = h / AspectRatio,  zScale = FarZ / (FarZ - NearZ)",
-      note: "カメラから目標への向きを Z 軸としてカメラ空間の3軸を組み立て、さらに `tan(視野角/2)` で割ることで奥のものほど画面中央に小さく寄る遠近法になります。"
-    },
-    explanation: "3Dゲームでは「世界をそのまま動かす」のではなく、カメラが原点 `(0,0,0)` に来るように世界全体を逆変換します（これが `XMMatrixLookAtLH`）。さらに遠くの物を小さく映す 3D 遠近法が `PerspectiveFovLH`、UI や 2D ゲームのように大きさそのまま映す平行投影が `OrthographicLH` です。",
-    params: [
-      { name: "Eye / Focus / Up", desc: "カメラの位置 / 見つめる目標点 / カメラの上方向（通常は (0, 1, 0)）" },
-      { name: "FovAngleY", desc: "縦方向の視野角（ラジアン。例: XMConvertToRadians(60.0f)）" },
-      { name: "AspectRatio", desc: "画面の縦横比（幅 ÷ 高さ。例: 1280.0f / 720.0f）" },
-      { name: "NearZ / FarZ", desc: "映る手前の限界と奥の限界（NearZ は必ず 0 より大きい値にする。例: 0.1f, 1000.0f）" }
-    ],
-    code: {
-      dx11: {
-        label: "DirectX 11",
-        snippet: `#include <DirectXMath.h>
-using namespace DirectX;
-
-void BuildCamera(float width, float height, XMMATRIX& outView, XMMATRIX& outProj) {
-    XMVECTOR eye   = XMVectorSet(0.0f, 3.0f, -8.0f, 1.0f); // 少し上・手前から
-    XMVECTOR focus = XMVectorSet(0.0f, 0.0f,  0.0f, 1.0f); // 原点を見る
-    XMVECTOR up    = XMVectorSet(0.0f, 1.0f,  0.0f, 0.0f); // 上は +Y
-
-    outView = XMMatrixLookAtLH(eye, focus, up);
-    outProj = XMMatrixPerspectiveFovLH(
-        XMConvertToRadians(60.0f), // 視野角 60度
-        width / height,            // アスペクト比
-        0.1f, 1000.0f              // 描画するZ範囲
-    );
-}`
-      },
-      dx12: {
-        label: "DirectX 12",
-        snippet: `#include <DirectXMath.h>
-using namespace DirectX;
-
-void BuildCamera(float width, float height, XMMATRIX& outView, XMMATRIX& outProj) {
-    XMVECTOR eye   = XMVectorSet(0.0f, 3.0f, -8.0f, 1.0f); // 少し上・手前から
-    XMVECTOR focus = XMVectorSet(0.0f, 0.0f,  0.0f, 1.0f); // 原点を見る
-    XMVECTOR up    = XMVectorSet(0.0f, 1.0f,  0.0f, 0.0f); // 上は +Y
-
-    outView = XMMatrixLookAtLH(eye, focus, up);
-    outProj = XMMatrixPerspectiveFovLH(
-        XMConvertToRadians(60.0f), // 視野角 60度
-        width / height,            // アスペクト比
-        0.1f, 1000.0f              // 描画するZ範囲
-    );
-}`
-      }
-    },
-    tips: "`NearZ` に `0.0f` を入れるとゼロ割りエラーになるため、必ず `0.1f` などの正の数を指定しましょう。",
-    terms: ["左手座標系", "行列", "ラジアン", "XMVECTOR", "XMMATRIX"],
-    related: [
-      { id: "dxmath-matrix-ops", label: "XMMatrixMultiply（WVP行列を合成する）" },
-      { id: "dxmath-angle-conv", label: "XMConvertToRadians（視野角の変換）" }
-    ],
-    docUrl: "https://learn.microsoft.com/ja-jp/windows/win32/dxmath/ovw-xnamath-reference-functions"
-  },
-
-  // =========================================================================
-  // 17. DirectXMath: クォータニオン回転 ＆ 当たり判定
-  // =========================================================================
-  {
-    id: "dxmath-quat-collision",
-    group: "dxmath",
-    category: "dxmath-collision",
-    categoryLabel: "クォータニオン・当たり判定",
-    versions: ["dx11", "dx12"],
-    badge: "DirectXMath",
-    title: "XMQuaternionRotationAxis / XMQuaternionSlerp / TriangleTests::Intersects（回転・当たり判定）",
-    signature: "XMVECTOR XMQuaternionRotationAxis(FXMVECTOR Axis, float Angle)\nXMVECTOR XMQuaternionSlerp(FXMVECTOR Q0, FXMVECTOR Q1, float t)\nbool TriangleTests::Intersects(FXMVECTOR Origin, FXMVECTOR Direction, FXMVECTOR V0, FXMVECTOR V1, FXMVECTOR V2, float& Dist)",
-    keywords: ["XMQuaternionRotationAxis", "XMQuaternionSlerp", "XMMatrixRotationQuaternion", "TriangleTests", "Intersects", "当たり判定", "レイ", "クォータニオン", "回転"],
-    oneLiner: "好きな軸まわりの回転と滑らかな回転補間（クォータニオン）、さらにレーザー光線（レイ）と三角形の当たり判定を行います。",
-    formula: {
-      expression: "クォータニオン: q = ( Axis.x·sin(θ/2), Axis.y·sin(θ/2), Axis.z·sin(θ/2), cos(θ/2) )\n球面補間 (Slerp): sin((1-t)Ω)/sinΩ · Q0 + sin(tΩ)/sinΩ · Q1",
-      note: "回転軸と半分の角度 `θ/2` の sin/cos を組み合わせることで、どんな斜めの軸でも歪みなく回転させ、最短ルートで滑らかに向きを補間できます。"
-    },
-    explanation: "[[クォータニオン]]は XMVECTOR と同じ 4 要素データで、作ったあと `XMMatrixRotationQuaternion(q)` で[[行列]]に変換してワールド行列に組み込みます。また `#include <DirectXCollision.h>` を使うと、マウスクリックのレイ（光線）が床や壁の三角形に当たったかを判定できる `TriangleTests::Intersects` や、`BoundingBox`（直方体）・`BoundingSphere`（球）の当たり判定クラスがすぐ使えます。",
-    params: [
-      { name: "Axis, Angle", desc: "回転の軸となるベクトル（例: Y軸なら (0,1,0)）と回転角（ラジアン）" },
-      { name: "Q0, Q1, t", desc: "開始姿勢 Q0、目標姿勢 Q1、補間割合 t (0.0〜1.0)" },
-      { name: "Origin, Direction", desc: "光線の出発点と向き（Direction は必ず長さ1に正規化済み）" }
-    ],
-    code: {
-      dx11: {
-        label: "DirectX 11",
-        snippet: `#include <DirectXMath.h>
-#include <DirectXCollision.h>
-using namespace DirectX;
-
-void QuatAndRaySample() {
-    // 1. Y軸まわりに 0度 → 90度 の中間の姿勢を滑らかに作る
-    XMVECTOR q0 = XMQuaternionRotationAxis(XMVectorSet(0, 1, 0, 0), 0.0f);
-    XMVECTOR q1 = XMQuaternionRotationAxis(XMVectorSet(0, 1, 0, 0), XMConvertToRadians(90.0f));
-    XMVECTOR qMid = XMQuaternionSlerp(q0, q1, 0.5f);
-    XMMATRIX rotMat = XMMatrixRotationQuaternion(qMid);
-
-    // 2. 光線(レイ)と三角形の当たり判定
-    XMVECTOR rayOrigin = XMVectorSet(0, 5, 0, 1);
-    XMVECTOR rayDir    = XMVector3Normalize(XMVectorSet(0, -1, 0, 0));
-    float dist = 0.0f;
-    bool hit = TriangleTests::Intersects(
-        rayOrigin, rayDir,
-        XMVectorSet(-2, 0,  2, 1),
-        XMVectorSet( 2, 0,  2, 1),
-        XMVectorSet( 0, 0, -2, 1),
-        dist
-    );
-    (void)rotMat; (void)hit;
-}`
-      },
-      dx12: {
-        label: "DirectX 12",
-        snippet: `#include <DirectXMath.h>
-#include <DirectXCollision.h>
-using namespace DirectX;
-
-void QuatAndRaySample() {
-    // 1. Y軸まわりに 0度 → 90度 の中間の姿勢を滑らかに作る
-    XMVECTOR q0 = XMQuaternionRotationAxis(XMVectorSet(0, 1, 0, 0), 0.0f);
-    XMVECTOR q1 = XMQuaternionRotationAxis(XMVectorSet(0, 1, 0, 0), XMConvertToRadians(90.0f));
-    XMVECTOR qMid = XMQuaternionSlerp(q0, q1, 0.5f);
-    XMMATRIX rotMat = XMMatrixRotationQuaternion(qMid);
-
-    // 2. 光線(レイ)と三角形の当たり判定
-    XMVECTOR rayOrigin = XMVectorSet(0, 5, 0, 1);
-    XMVECTOR rayDir    = XMVector3Normalize(XMVectorSet(0, -1, 0, 0));
-    float dist = 0.0f;
-    bool hit = TriangleTests::Intersects(
-        rayOrigin, rayDir,
-        XMVectorSet(-2, 0,  2, 1),
-        XMVectorSet( 2, 0,  2, 1),
-        XMVectorSet( 0, 0, -2, 1),
-        dist
-    );
-    (void)rotMat; (void)hit;
-}`
-      }
-    },
-    tips: "`TriangleTests::Intersects` の `Direction` 引数は長さが 1.0 でないと判定や距離 `dist` が狂うため、必ず `XMVector3Normalize` してから渡してください。",
-    terms: ["クォータニオン", "行列", "ラジアン", "単位ベクトル"],
-    related: [
-      { id: "dxmath-matrix-rot", label: "XMMatrixRotationX/Y/Z（通常の回転行列）" },
-      { id: "dxmath-vector-length-sq", label: "XMVector3LengthSq（シンプルな球の当たり判定）" }
-    ],
-    docUrl: "https://learn.microsoft.com/ja-jp/windows/win32/dxmath/ovw-xnamath-reference-functions"
-  },
-
-  // =========================================================================
-  // 18. DirectX 基礎: デバイス & スワップチェーン作成
-  // =========================================================================
-  {
-    id: "dx-init-device",
-    group: "directx",
-    category: "dx-init",
-    categoryLabel: "DirectX 基礎（初期化・画面表示）",
-    versions: ["dx11", "dx12"],
-    badge: "DX11 / DX12",
-    title: "デバイス & スワップチェーン作成（DirectX を起動する最初の準備）",
-    signature: "HRESULT D3D11CreateDeviceAndSwapChain(...)\nHRESULT D3D12CreateDevice(IUnknown* pAdapter, D3D_FEATURE_LEVEL MinFeatureLevel, REFIID riid, void** ppDevice)",
-    keywords: ["D3D11CreateDeviceAndSwapChain", "D3D12CreateDevice", "CreateSwapChainForHwnd", "初期化", "デバイス", "スワップチェーン", "起動", "ComPtr"],
-    oneLiner: "GPU を操作する司令塔（デバイス）と、ウィンドウに絵を映す仕組み（[[スワップチェーン]]）を作ります。",
-    formula: {
-      expression: "Device (GPUの窓口) + SwapChain (裏画面・表画面のペア)  ──▶  ウィンドウへ絵が出せる状態",
-      note: "関数というより「初期化手順」です。DX11 は1つの関数でまとめて作れ、DX12 はデバイス・キュー・スワップチェーンを順番に作ります。"
-    },
-    explanation: "DirectX で画面に何かを描く前に、一番最初に1回だけ呼ぶ初期化処理です。[[COM]] オブジェクトの後片付け漏れを防ぐため、`Microsoft::WRL::ComPtr` に結果を受け取るのが安全です。",
-    params: [
-      { name: "hwnd", desc: "絵を描きたい Windows ウィンドウのハンドル（HWND）" },
-      { name: "BufferCount", desc: "スワップチェーンが持つ裏表画面の枚数（通常 2 枚）" },
-      { name: "ppDevice / ppSwapChain", desc: "作られたオブジェクトを受け取る [[ComPtr]] のアドレス" }
-    ],
-    code: {
-      dx11: {
-        label: "DirectX 11",
-        snippet: `#include <d3d11.h>
-#include <wrl/client.h>
-using Microsoft::WRL::ComPtr;
-
-ComPtr<ID3D11Device> device;
-ComPtr<ID3D11DeviceContext> context;
-ComPtr<IDXGISwapChain> swapChain;
-
-DXGI_SWAP_CHAIN_DESC scd = {};
-scd.BufferCount = 2;
-scd.BufferDesc.Width  = 1280;
-scd.BufferDesc.Height = 720;
-scd.BufferDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
-scd.BufferUsage  = DXGI_USAGE_RENDER_TARGET_OUTPUT;
-scd.OutputWindow = hwnd;
-scd.SampleDesc.Count = 1;
-scd.Windowed = TRUE;
-
-HRESULT hr = D3D11CreateDeviceAndSwapChain(
-    nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, 0,
-    nullptr, 0, D3D11_SDK_VERSION,
-    &scd, &swapChain, &device, nullptr, &context);`
-      },
-      dx12: {
-        label: "DirectX 12",
-        snippet: `#include <d3d12.h>
-#include <dxgi1_6.h>
-#include <wrl/client.h>
-using Microsoft::WRL::ComPtr;
-
-ComPtr<IDXGIFactory6> factory;
-ComPtr<ID3D12Device> device;
-ComPtr<ID3D12CommandQueue> queue;
-ComPtr<IDXGISwapChain3> swapChain;
-
-CreateDXGIFactory1(IID_PPV_ARGS(&factory));
-D3D12CreateDevice(nullptr, D3D_FEATURE_LEVEL_11_0, IID_PPV_ARGS(&device));
-
-D3D12_COMMAND_QUEUE_DESC qd = {};
-device->CreateCommandQueue(&qd, IID_PPV_ARGS(&queue));
-
-DXGI_SWAP_CHAIN_DESC1 scd = {};
-scd.Width = 1280; scd.Height = 720;
-scd.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
-scd.SampleDesc.Count = 1;
-scd.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
-scd.BufferCount = 2;
-scd.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
-
-ComPtr<IDXGISwapChain1> sc1;
-factory->CreateSwapChainForHwnd(queue.Get(), hwnd, &scd, nullptr, nullptr, &sc1);
-sc1.As(&swapChain);`
-      }
-    },
-    tips: "構造体（`DXGI_SWAP_CHAIN_DESC` など）を作るときは必ず `= {};` でゼロ初期化してください。未初期化のゴミ値が入っているとエラーになります。",
-    terms: ["スワップチェーン", "COM", "ComPtr"],
-    related: [
-      { id: "dx-clear-present", label: "ClearRenderTargetView / Present（画面クリアと表示）" },
-      { id: "dx-viewport", label: "RSSetViewports（描画範囲の設定）" }
-    ],
-    docUrl: "https://learn.microsoft.com/ja-jp/windows/win32/direct3d11/overviews-direct3d-11-devices-initialize"
-  },
-
-  // =========================================================================
-  // 19. DirectX 基礎: 画面クリア & 表示
-  // =========================================================================
-  {
-    id: "dx-clear-present",
-    group: "directx",
-    category: "dx-init",
-    categoryLabel: "DirectX 基礎（初期化・画面表示）",
-    versions: ["dx11", "dx12"],
-    badge: "DX11 / DX12",
-    title: "ClearRenderTargetView / Present（画面を色で塗りつぶして表示する）",
-    signature: "void ClearRenderTargetView(RTV, const FLOAT ColorRGBA[4])\nHRESULT IDXGISwapChain::Present(UINT SyncInterval, UINT Flags)",
-    keywords: ["ClearRenderTargetView", "Present", "画面クリア", "塗りつぶし", "背景色", "表示", "フレームループ", "描画"],
-    oneLiner: "毎フレーム最初に指定の色（RGBA）で裏画面をリセットし、描き終わったら `Present` でウィンドウへ表示します。",
-    formula: {
-      expression: "ColorRGBA = { Red (0〜1), Green (0〜1), Blue (0〜1), Alpha (0〜1) }\n例: 濃い青 = { 0.1f, 0.2f, 0.4f, 1.0f }",
-      note: "色は 0〜255 ではなく、0.0f〜1.0f の小数で指定します（例：128 なら `128.0f / 255.0f`）。"
-    },
-    explanation: "ゲームのメインループは毎秒 60 回以上「①画面を単色で消す（Clear）→ ②キャラを描く（Draw）→ ③表画面に出す（Present）」を繰り返します。クリアを忘れると前のフレームの絵が残って残像だらけになります。",
-    params: [
-      { name: "ColorRGBA[4]", desc: "赤・緑・青・不透明度の4つの float 配列（0.0f〜1.0f）" },
-      { name: "SyncInterval", desc: "1 にすると垂直同期（60Hz などモニターと同期）、0 なら待機なし" }
-    ],
-    code: {
-      dx11: {
-        label: "DirectX 11",
-        snippet: `// 1. 紺色で裏画面をクリア
-const float clearColor[4] = { 0.1f, 0.2f, 0.4f, 1.0f };
-context->OMSetRenderTargets(1, rtv.GetAddressOf(), nullptr);
-context->ClearRenderTargetView(rtv.Get(), clearColor);
-
-// 2. （ここに Draw などの描画処理を書く）
-
-// 3. 裏画面を表に切り替えて表示（垂直同期あり）
-swapChain->Present(1, 0);`
-      },
-      dx12: {
-        label: "DirectX 12",
-        snippet: `const float clearColor[4] = { 0.1f, 0.2f, 0.4f, 1.0f };
-// バックバッファを描画状態へ変更してクリア
-D3D12_RESOURCE_BARRIER b = {}; // PRESENT -> RENDER_TARGET
-// ... cmdList->ResourceBarrier(1, &b);
-cmdList->OMSetRenderTargets(1, &rtvHandle, FALSE, nullptr);
-cmdList->ClearRenderTargetView(rtvHandle, clearColor, 0, nullptr);
-// ... 描画後に RENDER_TARGET -> PRESENT へ戻して Close() & ExecuteCommandLists()
-swapChain->Present(1, 0);`
-      }
-    },
-    tips: "最初の画面確認では、まずこの「好きな色で塗りつぶして表示する」ところまで動けば DirectX の初期化は成功です！",
-    terms: ["スワップチェーン"],
-    related: [
-      { id: "dx-init-device", label: "デバイス & スワップチェーン作成" },
-      { id: "dx-draw", label: "Draw / DrawIndexed（図形を描画する）" }
-    ],
-    docUrl: "https://learn.microsoft.com/ja-jp/windows/win32/api/dxgi/nf-dxgi-idxgiswapchain-present"
-  },
-
-  // =========================================================================
-  // 20. DirectX 基礎: バッファ作成
-  // =========================================================================
-  {
-    id: "dx-create-buffer",
-    group: "directx",
-    category: "dx-draw",
-    categoryLabel: "DirectX 基礎（バッファと描画）",
-    versions: ["dx11", "dx12"],
-    badge: "DX11 / DX12",
-    title: "CreateBuffer / CreateCommittedResource（頂点バッファ・定数バッファを作る）",
-    signature: "HRESULT ID3D11Device::CreateBuffer(const D3D11_BUFFER_DESC*, const D3D11_SUBRESOURCE_DATA*, ID3D11Buffer**)\nHRESULT ID3D12Device::CreateCommittedResource(...)",
-    keywords: ["CreateBuffer", "CreateCommittedResource", "頂点バッファ", "定数バッファ", "インデックスバッファ", "VRAM", "バッファ"],
-    oneLiner: "ポリゴンの座標配列（[[頂点バッファ]]）や、変換行列（[[定数バッファ]]）を GPU の [[VRAM]] に確保する関数です。",
-    formula: {
-      expression: "必要なメモリ容量 (ByteWidth) = 1要素のサイズ(sizeof) × 個数\n※ 定数バッファのサイズは DX11: 16の倍数 / DX12: 256の倍数 に切り上げ必須",
-      note: "切り上げ計算式: `(sizeof(Data) + 255) & ~255`（DX12の場合）または `(sizeof(Data) + 15) & ~15`（DX11の場合）"
-    },
-    explanation: "C++ の配列は CPU 側のメモリにありますが、GPU が高速に描画するには GPU 側（[[VRAM]]）にバッファを作ってデータをコピーしておく必要があります。",
-    params: [
-      { name: "ByteWidth / Width", desc: "確保するメモリの合計バイト数" },
-      { name: "pInitialData", desc: "最初から入れたい頂点配列などのアドレス（後から書き込むなら nullptr）" }
-    ],
-    code: {
-      dx11: {
-        label: "DirectX 11",
-        snippet: `struct Vertex { float x, y, z; };
-Vertex tri[3] = { {0, 0.5f, 0}, {0.5f, -0.5f, 0}, {-0.5f, -0.5f, 0} };
-
-D3D11_BUFFER_DESC bd = {};
-bd.ByteWidth = sizeof(tri);
-bd.Usage     = D3D11_USAGE_DEFAULT;
-bd.BindFlags = D3D11_BIND_VERTEX_BUFFER;
-
-D3D11_SUBRESOURCE_DATA initData = { tri, 0, 0 };
-ComPtr<ID3D11Buffer> vertexBuffer;
-device->CreateBuffer(&bd, &initData, &vertexBuffer);`
-      },
-      dx12: {
-        label: "DirectX 12",
-        snippet: `D3D12_HEAP_PROPERTIES hp = {};
-hp.Type = D3D12_HEAP_TYPE_UPLOAD; // CPUから書き込みやすいヒープ
-
-D3D12_RESOURCE_DESC rd = {};
-rd.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
-rd.Width = sizeof(tri);
-rd.Height = 1; rd.DepthOrArraySize = 1; rd.MipLevels = 1;
-rd.SampleDesc.Count = 1;
-rd.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
-
-ComPtr<ID3D12Resource> vertexBuffer;
-device->CreateCommittedResource(
-    &hp, D3D12_HEAP_FLAG_NONE, &rd,
-    D3D12_RESOURCE_STATE_GENERIC_READ, nullptr, IID_PPV_ARGS(&vertexBuffer));`
-      }
-    },
-    tips: "定数バッファを作る際、サイズを 16バイト（DX12は256バイト）の倍数に揃えておかないと `E_INVALIDARG` で作成に失敗します。",
-    terms: ["頂点バッファ", "インデックスバッファ", "定数バッファ", "VRAM"],
-    related: [
-      { id: "dx-draw", label: "Draw / DrawIndexed（作ったバッファを描画）" },
-      { id: "dxmath-matrix-ops", label: "XMMatrixTranspose（定数バッファへ送る前の転置）" }
-    ],
-    docUrl: "https://learn.microsoft.com/ja-jp/windows/win32/api/d3d11/nf-d3d11-id3d11device-createbuffer"
-  },
-
-  // =========================================================================
-  // 21. DirectX 基礎: 描画実行
-  // =========================================================================
-  {
-    id: "dx-draw",
-    group: "directx",
-    category: "dx-draw",
-    categoryLabel: "DirectX 基礎（バッファと描画）",
-    versions: ["dx11", "dx12"],
-    badge: "DX11 / DX12",
-    title: "Draw / DrawIndexed（頂点データからポリゴンを描画する）",
-    signature: "void Draw(UINT VertexCount, UINT StartVertexLocation)\nvoid DrawIndexed(UINT IndexCount, UINT StartIndexLocation, INT BaseVertexLocation)",
-    keywords: ["Draw", "DrawIndexed", "DrawInstanced", "DrawIndexedInstanced", "描画", "三角形", "ポリゴン", "頂点バッファ", "インデックスバッファ"],
-    oneLiner: "設定した[[頂点バッファ]]やシェーダーを使って、GPU に「今すぐ画面に三角形を描け！」と命令を出します。",
-    formula: {
-      expression: "描かれる三角形の枚数 = VertexCount / 3  （Triangle List 設定時）\nインデックスありの場合: 描かれる三角形の枚数 = IndexCount / 3",
-      note: "たとえば四角形（三角形2枚）をインデックス付きで描くなら `IndexCount = 6` を渡します。"
-    },
-    explanation: "[[頂点バッファ]]・シェーダー・[[ビューポート]]などをすべてセットし終えた最後に呼びます。頂点の順番だけでそのまま描くのが `Draw`、[[インデックスバッファ]]の番号を使って頂点を共有しながら描くのが `DrawIndexed` です（DX12 では `DrawInstanced` / `DrawIndexedInstanced` を使います）。",
-    params: [
-      { name: "VertexCount / IndexCount", desc: "描画に使う頂点の数（またはインデックス番号の数）" },
-      { name: "StartVertexLocation", desc: "バッファの先頭から何番目の頂点から描き始めるか（通常は 0）" }
-    ],
-    code: {
-      dx11: {
-        label: "DirectX 11",
-        snippet: `// トポロジ（3頂点で1つの三角形）と頂点バッファをセットして描画
-UINT stride = sizeof(Vertex), offset = 0;
-context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-context->IASetVertexBuffers(0, 1, vertexBuffer.GetAddressOf(), &stride, &offset);
-
-// 三角形1枚（頂点3個）を描画
-context->Draw(3, 0);`
-      },
-      dx12: {
-        label: "DirectX 12",
-        snippet: `// DX12 では引数が「インスタンス数=1」を含む DrawInstanced になる
-cmdList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-cmdList->IASetVertexBuffers(0, 1, &vbView);
-
-// 三角形1枚（頂点3個 × 1インスタンス）を描画
-cmdList->DrawInstanced(3, 1, 0, 0);`
-      }
-    },
-    tips: "Draw を呼んでいるのに画面が真っ黒なときは、①頂点データの並び（時計回り）、②WVP行列の転置、③[[ビューポート]]の設定忘れ の3つを最初に確認しましょう。",
-    terms: ["頂点バッファ", "インデックスバッファ", "ビューポート"],
-    related: [
-      { id: "dx-create-buffer", label: "CreateBuffer（頂点バッファ作成）" },
-      { id: "dx-viewport", label: "RSSetViewports（描画範囲の設定）" },
-      { id: "dx-clear-present", label: "Present（描画結果を画面に出す）" }
-    ],
-    docUrl: "https://learn.microsoft.com/ja-jp/windows/win32/api/d3d11/nf-d3d11-id3d11devicecontext-draw"
-  },
-
-  // =========================================================================
-  // 22. DirectX 基礎: ビューポート設定
-  // =========================================================================
-  {
-    id: "dx-viewport",
-    group: "directx",
-    category: "dx-draw",
-    categoryLabel: "DirectX 基礎（バッファと描画）",
-    versions: ["dx11", "dx12"],
-    badge: "DX11 / DX12",
-    title: "RSSetViewports（画面内の描画範囲・サイズを指定する）",
-    signature: "void RSSetViewports(UINT NumViewports, const D3D11_VIEWPORT* pViewports)",
-    keywords: ["RSSetViewports", "D3D11_VIEWPORT", "D3D12_VIEWPORT", "ビューポート", "画面サイズ", "描画範囲", "画面が真っ黒"],
-    oneLiner: "ウィンドウの「どこからどこまでの幅・高さ」に描画結果を映し出すかを設定します。",
-    formula: {
-      expression: "画面X = (ndcX + 1) × 0.5 × Width + TopLeftX\n画面Y = (1 - ndcY) × 0.5 × Height + TopLeftY",
-      note: "シェーダーが出した `-1 〜 +1` の座標を、実際のピクセル座標（例: `0 〜 1280`、`0 〜 720`）へ引き伸ばす計算式です。"
-    },
-    explanation: "[[ビューポート]]を設定しないと幅・高さが 0 のままになり、どれだけ描画しても画面が真っ黒になります。画面全体に映す場合は `TopLeftX=0, TopLeftY=0, Width=1280, Height=720, MinDepth=0.0f, MaxDepth=1.0f` を指定します。",
-    params: [
-      { name: "Width / Height", desc: "描画領域の横幅・縦幅（ピクセル単位）" },
-      { name: "MinDepth / MaxDepth", desc: "奥行きの範囲（必ず 0.0f と 1.0f にする）" }
-    ],
-    code: {
-      dx11: {
-        label: "DirectX 11",
-        snippet: `D3D11_VIEWPORT vp = {};
-vp.TopLeftX = 0.0f;
-vp.TopLeftY = 0.0f;
-vp.Width    = 1280.0f;
-vp.Height   = 720.0f;
-vp.MinDepth = 0.0f;
-vp.MaxDepth = 1.0f;
-
-context->RSSetViewports(1, &vp);`
-      },
-      dx12: {
-        label: "DirectX 12",
-        snippet: `D3D12_VIEWPORT vp = {};
-vp.TopLeftX = 0.0f;
-vp.TopLeftY = 0.0f;
-vp.Width    = 1280.0f;
-vp.Height   = 720.0f;
-vp.MinDepth = 0.0f;
-vp.MaxDepth = 1.0f;
-
-// DX12 はシザー矩形 (RSSetScissorRects) もセットで必要
-D3D12_RECT scissor = { 0, 0, 1280, 720 };
-cmdList->RSSetViewports(1, &vp);
-cmdList->RSSetScissorRects(1, &scissor);`
-      }
-    },
-    tips: "DirectX 12 では `RSSetViewports` だけでなく `RSSetScissorRects`（切り抜き範囲）も一緒にセットしないと何も描画されないので注意しましょう。",
-    terms: ["ビューポート", "HLSL"],
-    related: [
-      { id: "dx-draw", label: "Draw / DrawIndexed（描画実行）" },
-      { id: "dxmath-matrix-camera", label: "XMMatrixPerspectiveFovLH（縦横比の指定）" }
-    ],
-    docUrl: "https://learn.microsoft.com/ja-jp/windows/win32/api/d3d11/nf-d3d11-id3d11devicecontext-rssetviewports"
   }
 ];
